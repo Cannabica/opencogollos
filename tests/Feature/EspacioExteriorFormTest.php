@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Tenant\Resources\IndoorResource\Pages\CreateIndoor;
 use App\Filament\Tenant\Resources\IndoorResource\Pages\ListIndoors;
+use App\Filament\Tenant\Resources\IndoorResource\Pages\ViewIndoor;
 use App\Models\Indoor;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -138,5 +139,61 @@ class EspacioExteriorFormTest extends TestCase
             ->assertHasFormErrors(['large' => 'required', 'width' => 'required', 'height' => 'required']);
 
         $this->assertSame(0, Indoor::withoutGlobalScopes()->where('tenant_id', $tenantId)->count());
+    }
+
+    public function test_la_ficha_del_balcon_muestra_tipo_sol_y_cp_sin_equipamiento(): void
+    {
+        ['tenantId' => $tenantId, 'userId' => $userId] = $this->entorno();
+
+        $balcon = Indoor::withoutGlobalScopes()->create([
+            'name' => 'Balcón Ficha',
+            'type' => 'balcony',
+            'postal_code' => '1425',
+            'sun_exposure' => 'full_sun',
+            'tenant_id' => $tenantId,
+        ]);
+
+        $this->actingAs(User::find($userId));
+
+        Livewire::test(ViewIndoor::class, ['record' => $balcon->getKey()])
+            ->assertSee('Balcón Ficha')
+            ->assertSee('Balcón')
+            ->assertSee('Pleno sol (+6 h)')
+            ->assertSee('CP 1425')
+            ->assertSee('Sin plan de cultivo')
+            ->assertDontSee('Equipamiento')
+            ->assertDontSee('Sin iluminación cargada');
+    }
+
+    public function test_la_ficha_del_indoor_muestra_el_equipamiento(): void
+    {
+        ['tenantId' => $tenantId, 'userId' => $userId, 'planId' => $planId] = $this->entorno();
+
+        $carpa = Indoor::withoutGlobalScopes()->create([
+            'name' => 'Carpa Ficha',
+            'type' => 'indoor',
+            'large' => 100,
+            'width' => 100,
+            'height' => 200,
+            'crop_plan_id' => $planId,
+            'lamps' => [['power' => 240, 'technology' => 'led', 'coverage_area' => 1.44]],
+            'fans' => [['inches' => 6]],
+            'hygometer' => true,
+            'peak_quantity' => 4,
+            'times_a_day' => 3,
+            'tenant_id' => $tenantId,
+        ]);
+
+        $this->actingAs(User::find($userId));
+
+        Livewire::test(ViewIndoor::class, ['record' => $carpa->getKey()])
+            ->assertSee('Carpa Ficha')
+            ->assertSee('Equipamiento')
+            ->assertSee('240W LED')
+            ->assertSee('100 × 100 × 200 cm')
+            ->assertSee('Higrómetro')
+            ->assertSee('4 picos por planta')
+            ->assertSee('3 veces al día')
+            ->assertDontSee('Sin plan de cultivo');
     }
 }

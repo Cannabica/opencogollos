@@ -176,6 +176,16 @@
     "No ventilation system installed":"Sin ventilación cargada",
     "No control systems installed":"Sin equipamiento de control",
     "Fans: :fans":"Ventiladores: :fans",
-    "Add Indoor":"Agregar lugar de cultivo"
+    "Add Indoor":"Agregar lugar de cultivo",
+
+    "Resumen":"Resumen",
+    "Equipamiento":"Equipamiento",
+    "Sin plan de cultivo":"Sin plan de cultivo",
+    "Higrómetro":"Higrómetro",
+    "Humidificador":"Humidificador",
+    "Riego automático":"Riego automático",
+    "Sin riego automático programado":"Sin riego automático programado",
+    ":cantidad picos por planta":":cantidad picos por planta",
+    ":cantidad veces al día":":cantidad veces al día"
 
 }

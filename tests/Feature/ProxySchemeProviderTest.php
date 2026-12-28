@@ -46,7 +46,7 @@ class ProxySchemeProviderTest extends TestCase
 
     public function test_por_http_plano_no_fuerza_https(): void
     {
-        $request = Request::create('http://192.168.68.110:8090/tenant/indoors/create', 'GET', server: [
+        $request = Request::create('http://app.example/tenant/indoors/create', 'GET', server: [
             'HTTP_X_FORWARDED_PROTO' => 'http',
         ]);
 

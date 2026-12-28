@@ -27,7 +27,7 @@ class ProxySchemeTest extends TestCase
 
     public function test_http_plano_no_es_https(): void
     {
-        $request = Request::create('http://192.168.68.110:8090/tenant/indoors', 'GET', server: [
+        $request = Request::create('http://app.example/tenant/indoors', 'GET', server: [
             'HTTP_X_FORWARDED_PROTO' => 'http',
         ]);
 
@@ -36,7 +36,7 @@ class ProxySchemeTest extends TestCase
 
     public function test_request_tls_directo_es_https(): void
     {
-        $request = Request::create('https://plataforma.cannabica.ar/tenant', 'GET');
+        $request = Request::create('https://app.example/tenant', 'GET');
 
         $this->assertTrue(ProxyScheme::isHttps($request));
     }

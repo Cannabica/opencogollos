@@ -8,6 +8,7 @@ use Telegram\Bot\Commands\Command;
 use Illuminate\Support\Facades\Http;
 use App\Services\TenantTokenService;
 use App\Models\Tenant;
+use App\Support\TelegramDate;
 use App\Telegram\Commands\ChecksTelegramExpiration;
 
 class TenantInfoCommand extends Command
@@ -41,7 +42,7 @@ class TenantInfoCommand extends Command
             if ($tenant) {
                 $message = "ℹ️ <b>Información del Tenant</b>\n\n";
                 $message .= "🔹 <b>Nombre</b>: " . ($tenant->name ? htmlspecialchars($tenant->name, ENT_QUOTES, 'UTF-8') : 'N/A') . "\n";
-                $message .= "🔹 <b>Creado</b>: " . ($tenant->created_at ? htmlspecialchars($tenant->created_at->format('d/m/Y H:i'), ENT_QUOTES, 'UTF-8') : 'N/A') . "\n";
+                $message .= "🔹 <b>Creado</b>: " . ($tenant->created_at ? htmlspecialchars(TelegramDate::format($tenant->created_at), ENT_QUOTES, 'UTF-8') : 'N/A') . "\n";
                 
                 // Get all associated Telegram users
                 $telegramUsers = \App\Models\TelegramUserTenant::where('tenant_id', $tenant->id)

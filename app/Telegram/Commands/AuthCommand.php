@@ -18,7 +18,7 @@ class AuthCommand extends Command
     public function handle()
     {
         try {
-            $token = $this->argument('token');
+            $token = trim((string) $this->argument('token'));
             TelegramLogger::activity('auth_execution', [
                 'update_id' => $this->getUpdate()?->getUpdateId(),
                 'user_id' => $this->getUpdate()?->getMessage()?->getFrom()?->getId(),
@@ -35,9 +35,10 @@ class AuthCommand extends Command
 
             $tokenData = app(TenantTokenService::class)->getTenantIdFromToken($token);
             if (!$tokenData) {
+                // No se repite el token recibido: es un secreto y no tiene que quedar escrito
+                // en el historial del chat (además podía romper el Markdown).
                 $this->replyWithMessage([
-                    'text' => "❌ Token inválido: `{$token}`. Por favor verifica e intenta nuevamente.",
-                    'parse_mode' => 'Markdown'
+                    'text' => '❌ Token inválido. Verificá el token e intentá nuevamente.',
                 ]);
                 return;
             }
@@ -54,7 +55,7 @@ class AuthCommand extends Command
             $telegramUserId = $this->getUpdate()->getMessage()->getFrom()->getId();
             $existingAssociation = \App\Models\TelegramUserTenant::where('telegram_user_id', $telegramUserId)->first();
 
-            if ($existingAssociation && $existingAssociation->tenant_id != $telegramUserId) {
+            if ($existingAssociation && $existingAssociation->tenant_id != $tenant->id) {
                 $this->replyWithMessage([
                     'text' => "⚠️ Ya estás asociado al tenant *{$existingAssociation->tenant->name}*. Tu asociación será actualizada al tenant *{$tenant->name}*.",
                     'parse_mode' => 'Markdown'
@@ -64,7 +65,7 @@ class AuthCommand extends Command
             $this->saveUserTenantAssociation($telegramUserId, $tenant->id, $tokenData['expires_at']);
 
             $this->replyWithMessage([
-                'text' => "✅ Autenticado correctamente con el tenant *{$tenant->name}*\n\n👤 Usuario: *{$this->getUpdate()->getMessage()->getFrom()->getFirstName()}* (ID: `{$this->getUpdate()->getMessage()->getFrom()->getId()}`)\n\n📅 El token expira el: *" . $tokenData['expires_at']->format('d/m/Y H:i') . "*",
+                'text' => "✅ Autenticado correctamente con el tenant *{$tenant->name}*\n\n👤 Usuario: *{$this->getUpdate()->getMessage()->getFrom()->getFirstName()}* (ID: `{$this->getUpdate()->getMessage()->getFrom()->getId()}`)\n\n📅 El token expira el: *" . \App\Support\TelegramDate::format($tokenData['expires_at']) . "*",
                 'parse_mode' => 'Markdown'
             ]);
 

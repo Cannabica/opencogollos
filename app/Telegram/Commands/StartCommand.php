@@ -2,7 +2,9 @@
 
 namespace App\Telegram\Commands;
 
+use App\Telegram\Menu;
 use Telegram\Bot\Commands\Command;
+use Telegram\Bot\Keyboard\Keyboard;
 
 class StartCommand extends Command
 {
@@ -47,8 +49,15 @@ class StartCommand extends Command
             $lines[] = $discordUrl;
         }
 
+        $keyboard = Keyboard::make();
+        foreach (Menu::BUTTONS as $row) {
+            $keyboard->row($row);
+        }
+        $keyboard->setResizeKeyboard(true)->setIsPersistent(true);
+
         $this->replyWithMessage([
             'text' => implode("\n", $lines),
+            'reply_markup' => $keyboard,
         ]);
     }
 

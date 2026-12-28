@@ -2,12 +2,14 @@
 
 namespace App\Telegram\Commands;
 
+use App\Models\Action;
 use App\Models\Plant;
-use App\Models\Tenant;
+use App\Support\ActionText;
+use App\Support\PlantState;
+use App\Support\TelegramDate;
 use Log;
 use Telegram\Bot\Commands\Command;
-use App\Telegram\Commands\ChecksTelegramExpiration;
-use Telegram\Bot\Objects\Update;
+use Telegram\Bot\Keyboard\Keyboard;
 
 class PlantDetailsCommand extends Command
 {
@@ -26,12 +28,10 @@ class PlantDetailsCommand extends Command
 
         if (is_array($data)) {
             $indices = $data;
-        }
-        elseif (is_string($data)) {
+        } elseif (is_string($data)) {
             $decoded = json_decode($data, true);
-            $indices = is_array($decoded) ? $decoded : [];
-        }
-        else {
+            $indices = is_array($decoded) ? $decoded : [$data];
+        } else {
             $indices = [$data];
         }
 
@@ -67,11 +67,20 @@ class PlantDetailsCommand extends Command
         $plantId = $this->getUpdate()->getCallbackQuery()
             ? explode(':', $this->getUpdate()->getCallbackQuery()->getData())[1]
             : $this->argument('plant_id');
-            
+
         if (!$plantId || !is_numeric($plantId)) {
+            $keyboard = Keyboard::make()->inline();
+            $keyboard->row([
+                Keyboard::inlineButton([
+                    'text' => '🌱 Ver mis plantas',
+                    'callback_data' => 'plants_page:0',
+                ]),
+            ]);
+
             $this->replyWithMessage([
-                'text' => '❌ <b>Error:</b> Debes especificar un ID de planta válido',
-                'parse_mode' => 'HTML'
+                'text' => "❌ <b>Falta el ID de la planta</b>\nElegí una planta desde /plantslist o tocá el botón de abajo.",
+                'parse_mode' => 'HTML',
+                'reply_markup' => $keyboard,
             ]);
             return;
         }
@@ -82,25 +91,36 @@ class PlantDetailsCommand extends Command
             ->first();
 
         if (!$plant) {
+            $keyboard = Keyboard::make()->inline();
+            $keyboard->row([
+                Keyboard::inlineButton([
+                    'text' => '🌱 Ver mis plantas',
+                    'callback_data' => 'plants_page:0',
+                ]),
+            ]);
+
             $this->replyWithMessage([
-                'text' => "❌ <b>Planta no encontrada</b>\nNo existe una planta con ID: $plantId",
+                'text' => "❌ <b>Planta no encontrada</b>\nLa planta que buscás no existe o no pertenece a tu cultivo.",
                 'parse_mode' => 'HTML',
+                'reply_markup' => $keyboard,
             ]);
             Log::warning('Plant not found', ['plant_id' => $plantId]);
             return;
         }
 
-        $actions = \App\Models\Action::where('tenant_id', $association->tenant_id)
-            ->whereHas('plants', function($query) use ($plantId) {
+        $actions = Action::where('tenant_id', $association->tenant_id)
+            ->whereHas('plants', function ($query) use ($plantId) {
                 $query->where('plant_id', $plantId);
             })
-            ->with('action_type')
-            ->latest()
+            ->with(['action_type', 'indoor'])
+            ->orderByDesc('action_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->take(5)
             ->get();
 
-        $actionStats = \App\Models\Action::where('tenant_id', $association->tenant_id)
-            ->whereHas('plants', function($query) use ($plantId) {
+        $actionStats = Action::where('tenant_id', $association->tenant_id)
+            ->whereHas('plants', function ($query) use ($plantId) {
                 $query->where('plant_id', $plantId);
             })
             ->selectRaw('action_type_id, count(*) as count')
@@ -111,95 +131,112 @@ class PlantDetailsCommand extends Command
         $totalActions = $actionStats->sum('count');
 
         $indoorName = $plant->indoor ? $plant->indoor->name : 'Sin ubicación';
-        $seedName = $plant->seedType ? $plant->seedType->name : 'Desconocida';
-        $floweringTime = $plant->seedType && $plant->seedType->flowering_time
-            ? htmlspecialchars($plant->seedType->flowering_time) . ' días'
-            : 'No especificado';
-        $thcRatio = $plant->seedType && $plant->seedType->ratio_thc
-            ? htmlspecialchars($plant->seedType->ratio_thc) . '%'
-            : 'No especificado';
-        $cbdRatio = $plant->seedType && $plant->seedType->ratio_cbd
-            ? htmlspecialchars($plant->seedType->ratio_cbd) . '%'
-            : 'No especificado';
-
-        $id = htmlspecialchars($plant->id);
-        $name = htmlspecialchars($plant->name);
-        $seedName = htmlspecialchars($seedName);
-        $state = $plant->state ? htmlspecialchars($plant->state) : 'No especificado';
-        $indoorName = htmlspecialchars($indoorName);
-        $flowerpot = $plant->flowerpot ? htmlspecialchars($plant->flowerpot) : 'No especificada';
-        
-        $germinationDate = $plant->germination_date 
-            ? htmlspecialchars(date('d/m/Y', strtotime($plant->germination_date))) 
-            : 'No especificada';
-
-        $baseFloor = !empty($plant->base_floor)
-            ? htmlspecialchars(
-                $this->translateIndicesToLabels(
-                    $plant->base_floor,
-                    \App\Filament\Tenant\Resources\PlantsResource::BASE_FLOOR_OPTIONS
-                ),
-                ENT_QUOTES, 'UTF-8'
-            )
-            : 'No especificado';
-        $soilEnrichment = !empty($plant->soil_enrichment)
-            ? htmlspecialchars(
-                $this->translateIndicesToLabels(
-                    $plant->soil_enrichment,
-                    \App\Filament\Tenant\Resources\PlantsResource::SOIL_ENRICHMENT_OPTIONS
-                ),
-                ENT_QUOTES, 'UTF-8'
-            )
-            : 'No especificado';
-
-        $capacity = $plant->capacity ? htmlspecialchars($plant->capacity) : 'No especificado';
+        $state = PlantState::label($plant->state, true);
 
         $messageParts = [
-            "==<b>🌱 $name </b>==",
-            "",
-            "<b>🌾 Sema:</b> $seedName",
-            "<b>├─ THC:</b> $thcRatio",
-            "<b>├─ CBD:</b> $cbdRatio",
-            "<b>├─ Tiempo de floración:</b> $floweringTime",
-            "<b>📋 Estado:</b> $state",
-            "<b>📍 Ubicación:</b> $indoorName",
-            "<b>├─ Maceta:</b> $flowerpot",
-            "<b>├─ Capacidad:</b> {$capacity}L",
-            "<b>├─ Sustrato base:</b> $baseFloor",
-            "<b>├─ Enriquecimiento:</b> $soilEnrichment",
-            "<b>📅 Fecha de germinación:</b> $germinationDate",
+            '🌱 <b>'.e($plant->name).'</b>',
+            '',
+            '📋 <b>Estado:</b> '.$state,
+            '🏠 <b>Indoor:</b> '.e($indoorName),
         ];
 
-        $actionStatsText = [];
-        foreach ($actionStats as $stat) {
-            $percentage = $totalActions > 0 ? round(($stat->count / $totalActions) * 100) : 0;
-            $actionStatsText[] = "<b>{$stat->action_type->name}:</b> {$stat->count} ({$percentage}%)";
+        $potParts = [];
+        if ($plant->flowerpot) {
+            $potParts[] = e($plant->flowerpot);
+        }
+        if ($plant->capacity) {
+            $potParts[] = ActionText::number($plant->capacity).' L';
+        }
+        if ($potParts !== []) {
+            $messageParts[] = '🪴 <b>Maceta:</b> '.implode(' · ', $potParts);
         }
 
-        $actionLines = [];
-        foreach ($actions as $action) {
-            $date = $action->action_date->format('d/m/Y H:i');
-            $actionLines[] = "<b>⏱ {$date}:</b> " . 
-                mb_strimwidth("{$action->action_type->name} - {$action->detalle_accion}", 0, 80, "...");
+        if ($plant->base_floor) {
+            $baseFloor = $this->translateIndicesToLabels(
+                $plant->base_floor,
+                \App\Filament\Tenant\Resources\PlantsResource::BASE_FLOOR_OPTIONS
+            );
+            if ($baseFloor !== '') {
+                $messageParts[] = '🪨 <b>Sustrato:</b> '.e($baseFloor);
+            }
         }
 
-        $messageParts[] = "";
-        $messageParts[] = "<b>📊 Estadísticas de acciones ({$totalActions} total):</b>";
-        $messageParts = array_merge($messageParts, $actionStatsText);
-        $messageParts[] = "";
-        $messageParts[] = "<b>⏳ Últimas acciones:</b>";
-        $messageParts = array_merge($messageParts, $actionLines);
+        if ($plant->soil_enrichment) {
+            $soilEnrichment = $this->translateIndicesToLabels(
+                $plant->soil_enrichment,
+                \App\Filament\Tenant\Resources\PlantsResource::SOIL_ENRICHMENT_OPTIONS
+            );
+            if ($soilEnrichment !== '') {
+                $messageParts[] = '🌾 <b>Enriquecimiento:</b> '.e($soilEnrichment);
+            }
+        }
+
+        if ($plant->seedType) {
+            $seedLine = '🌱 <b>Semilla:</b> '.e($plant->seedType->name);
+            $seedParts = [];
+            if ($plant->seedType->ratio_thc) {
+                $seedParts[] = 'THC '.htmlspecialchars($plant->seedType->ratio_thc).'%';
+            }
+            if ($plant->seedType->ratio_cbd) {
+                $seedParts[] = 'CBD '.htmlspecialchars($plant->seedType->ratio_cbd).'%';
+            }
+            if ($plant->seedType->flowering_time) {
+                $seedParts[] = 'Floración '.htmlspecialchars($plant->seedType->flowering_time).' días';
+            }
+            if ($seedParts !== []) {
+                $seedLine .= "\n   ".e(implode(' · ', $seedParts));
+            }
+            $messageParts[] = $seedLine;
+        }
+
+        if ($plant->germination_date) {
+            $germination = date('d/m/Y', strtotime($plant->germination_date));
+            $age = PlantState::ageDays($plant->germination_date);
+            $messageParts[] = '📅 <b>Germinación:</b> '.$germination.($age !== null ? ' · día '.$age : '');
+        }
+
+        if ($actionStats->isNotEmpty()) {
+            $messageParts[] = '';
+            $messageParts[] = '📊 <b>Acciones ('.$totalActions.'):</b>';
+            foreach ($actionStats as $stat) {
+                $percentage = $totalActions > 0 ? round(($stat->count / $totalActions) * 100) : 0;
+                $icon = ActionText::typeIcon((int) $stat->action_type_id);
+                $label = ActionText::typeLabel((int) $stat->action_type_id, $stat->action_type?->name);
+                $messageParts[] = '• '.$icon.' '.e($label).': '.$stat->count.' ('.$percentage.'%)';
+            }
+        }
+
+        if ($actions->isNotEmpty()) {
+            $messageParts[] = '';
+            $messageParts[] = '⏳ <b>Últimas acciones:</b>';
+            foreach ($actions as $action) {
+                $when = TelegramDate::dateOnlyRelative($action->action_date);
+                $messageParts[] = '• 🕒 '.$when.' — '.ActionText::headline($action);
+            }
+        } else {
+            $messageParts[] = '';
+            $messageParts[] = 'Todavía no hay acciones registradas para esta planta.';
+        }
 
         $message = implode("\n", $messageParts);
+
+        $keyboard = Keyboard::make()->inline();
+        $keyboard->row([
+            Keyboard::inlineButton([
+                'text' => '⬅️ Volver a plantas',
+                'callback_data' => 'plants_page:0',
+            ]),
+        ]);
 
         $this->replyWithMessage([
             'text' => $message,
             'parse_mode' => 'HTML',
+            'reply_markup' => $keyboard,
         ]);
 
         Log::info('Plant details sent', [
             'plant_id' => $plantId,
-            'tenant_id' => $association->tenant_id
+            'tenant_id' => $association->tenant_id,
         ]);
     }
 }

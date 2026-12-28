@@ -181,7 +181,7 @@ class PlantDetailsCommand extends Command
                 $seedParts[] = 'CBD '.htmlspecialchars($plant->seedType->ratio_cbd).'%';
             }
             if ($plant->seedType->flowering_time) {
-                $seedParts[] = 'Floración '.htmlspecialchars($plant->seedType->flowering_time).' días';
+                $seedParts[] = 'Floración '.ActionText::number($plant->seedType->flowering_time).' sem.';
             }
             if ($seedParts !== []) {
                 $seedLine .= "\n   ".e(implode(' · ', $seedParts));

@@ -806,6 +806,8 @@ class ObservationFlowTest extends TestCase
         $this->assertStringContainsString('Estado:</b> 🌸 Floración', $text);
         $this->assertStringContainsString('💧 Riego', $text);
         $this->assertStringContainsString('3 L', $text);
+        $this->assertStringContainsString('Floración 60 sem.', $text);
+        $this->assertStringNotContainsString('Floración 60 días', $text);
         $this->assertStringNotContainsString('Registrar', $text);
         $this->assertStringNotContainsString('No especificado', $text);
     }
@@ -862,5 +864,102 @@ class ObservationFlowTest extends TestCase
         $this->assertStringContainsString('Programación: sin configurar', $text);
         $this->assertStringNotContainsString('No configurado', $text);
         $this->assertStringNotContainsString('picos por planta', $text);
+    }
+
+    // ------------------------------------------------------------------
+    // P1: mis semillas, mi grupo y repetir último riego
+    // ------------------------------------------------------------------
+
+    public function test_seedslist_muestra_semillas_globales_usadas_por_el_cultivo(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A);
+        // La semilla pasa a ser del catálogo global (tenant_id NULL), como en producción.
+        DB::table('seeds')->where('id', $grupo['seed']->id)->update(['tenant_id' => null]);
+
+        $this->correrComando('seedslist', $this->updateDeTexto('/seedslist', self::CHAT_A));
+
+        $params = $this->fake->lastCall()['params'];
+        $text = (string) $params['text'];
+
+        $this->assertStringContainsString('Mis semillas', $text);
+        $this->assertStringContainsString('SEMILLA-A', $text);
+        $this->assertStringContainsString('Catálogo', $text);
+        $this->assertStringContainsString('Usadas en tu cultivo:</b> 1', $text);
+        $this->assertStringNotContainsString('No hay semillas registradas', $text);
+        $this->assertStringNotContainsString('no estas asociado', $text);
+        $this->assertStringContainsString('plants_page:0', json_encode($params['reply_markup'], JSON_UNESCAPED_UNICODE));
+    }
+
+    public function test_seedslist_sin_semillas_ofrece_mensaje_util(): void
+    {
+        $tenant = Tenant::factory()->create(['name' => 'SIN-SEMILLAS', 'active' => true]);
+        TelegramUserTenant::create([
+            'telegram_user_id' => self::CHAT_B,
+            'tenant_id' => $tenant->id,
+            'telegram_username' => 'chat-sin',
+            'expires_at' => now()->addDay(),
+        ]);
+
+        $this->correrComando('seedslist', $this->updateDeTexto('/seedslist', self::CHAT_B));
+
+        $text = (string) $this->fake->lastCall()['params']['text'];
+
+        $this->assertStringContainsString('Todavía no tenés semillas propias ni plantas con semilla asociada', $text);
+        $this->assertStringContainsString('panel web', $text);
+    }
+
+    public function test_tenantinfo_muestra_resumen_compacto_y_botones(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $this->correrComando('tenantinfo', $this->updateDeTexto('/tenantinfo', self::CHAT_A));
+
+        $params = $this->fake->lastCall()['params'];
+        $text = (string) $params['text'];
+        $markup = json_encode($params['reply_markup'], JSON_UNESCAPED_UNICODE);
+
+        $this->assertStringContainsString('Mi grupo', $text);
+        $this->assertStringContainsString('GRUPO-A', $text);
+        $this->assertStringContainsString('INDOOR-A', $text);
+        $this->assertStringContainsString('1 planta', $text);
+        $this->assertStringContainsString('Usuarios Telegram (1)', $text);
+        $this->assertStringContainsString('@chat-A', $text);
+        $this->assertStringNotContainsString('Información del Tenant', $text);
+        $this->assertStringNotContainsString('├', $text);
+        $this->assertStringContainsString('plants_page:0', $markup);
+        $this->assertStringContainsString('actions_page:0', $markup);
+    }
+
+    public function test_repetir_ultimo_riego_en_espanol_y_confirmacion_html(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A);
+        $riego = $this->tipoRiego();
+        $accion = $this->crearRiego($grupo, $riego);
+
+        $this->correrComando('repetirriego', $this->updateDeTexto('/repetirriego', self::CHAT_A));
+
+        $params = $this->fake->lastCall()['params'];
+        $text = (string) $params['text'];
+        $markup = json_encode($params['reply_markup'], JSON_UNESCAPED_UNICODE);
+
+        $this->assertStringContainsString('Repetir último riego', $text);
+        $this->assertStringContainsString('INDOOR-A', $text);
+        $this->assertStringContainsString('Riego:</b> 3 L', $text);
+        $this->assertStringContainsString('Plantas (1)', $text);
+        $this->assertStringContainsString('PLANTA-A', $text);
+        $this->assertStringNotContainsString('litros', $text);
+        $this->assertStringNotContainsString('Deseas', $text);
+        $this->assertStringContainsString('repeat_irrigation:'.$accion->id, $markup);
+        $this->assertStringContainsString('cancel_repeat_irrigation', $markup);
+
+        $this->ruta($this->updateDeCallback('repeat_irrigation:'.$accion->id, self::CHAT_A));
+
+        $confirmacion = $this->fake->lastCall();
+        $this->assertSame('HTML', $confirmacion['params']['parse_mode'] ?? null);
+        $this->assertStringContainsString('Riego repetido', (string) $confirmacion['params']['text']);
+        $this->assertStringContainsString('Riego:</b> 3 L', (string) $confirmacion['params']['text']);
+        $this->assertStringContainsString('PLANTA-A', (string) $confirmacion['params']['text']);
+        $this->assertStringNotContainsString('*', (string) $confirmacion['params']['text']);
+        $this->assertStringNotContainsString('litros', (string) $confirmacion['params']['text']);
     }
 }

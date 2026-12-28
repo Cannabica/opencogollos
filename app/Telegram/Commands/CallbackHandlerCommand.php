@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Models\Action;
 use App\Models\ActionType;
 use App\Services\TelegramObservationService;
+use App\Support\ActionText;
 use App\Support\TelegramDate;
 use App\Telegram\Presenters\ActionsListPresenter;
 use App\Telegram\Presenters\PlantsListPresenter;
@@ -937,38 +938,36 @@ class CallbackHandlerCommand extends Command
             'text' => '✅ Riego repetido exitosamente'
         ]);
 
-        $messageText = "💧 *Riego repetido exitosamente*\n\n";
-        $messageText .= "🏠 *Indoor:* " . ($originalAction->indoor->name ?? 'N/A') . "\n";
-        
-        $irrigationData = $originalAction->data['irrigation'] ?? [];
-        $irrigationType = $irrigationData['irrigation_type'] ?? '';
-        
-        if ($irrigationType === 'liters') {
-            $messageText .= "💦 *Tipo:* Litros\n";
-            $messageText .= "📊 *Cantidad:* " . ($irrigationData['liters'] ?? '0') . " litros\n";
-        } elseif ($irrigationType === 'timer') {
-            $messageText .= "💦 *Tipo:* Temporizador\n";
-            $messageText .= "⏰ *Tiempo:* " . ($irrigationData['timer'] ?? '0') . " minutos\n";
-        }
-        
-        $messageText .= "🌱 *Plantas seleccionadas:* " . $originalAction->plants->count() . "\n";
-        
-        // List the plants if there are not too many
-        if ($originalAction->plants->count() <= 10) {
-            foreach ($originalAction->plants as $plant) {
-                $messageText .= "   • " . $plant->name . "\n";
+        $lines = [
+            '💧 <b>Riego repetido</b>',
+            '',
+            '🏠 <b>Indoor:</b> '.e($originalAction->indoor->name ?? 'Sin indoor'),
+            '💦 <b>Riego:</b> '.e(ActionText::detail($originalAction)),
+            '',
+        ];
+
+        $plants = $originalAction->plants;
+        $lines[] = '🌱 <b>Plantas ('.$plants->count().'):</b>';
+        if ($plants->isEmpty()) {
+            $lines[] = '• Sin plantas asociadas';
+        } elseif ($plants->count() <= 10) {
+            foreach ($plants as $plant) {
+                $lines[] = '• '.e($plant->name);
             }
         } else {
-            $messageText .= "   • " . $originalAction->plants->count() . " plantas en total\n";
+            $lines[] = '• '.$plants->count().' plantas en total';
         }
-        
-        $messageText .= "📅 *Fecha:* " . TelegramDate::now();
+
+        $lines[] = '';
+        $lines[] = '📅 <b>Fecha:</b> '.TelegramDate::now();
+
+        $messageText = implode("\n", $lines);
 
         $this->telegram->editMessageText([
             'chat_id' => $callbackQuery->message->chat->id,
             'message_id' => $callbackQuery->message->message_id,
             'text' => $messageText,
-            'parse_mode' => 'Markdown',
+            'parse_mode' => 'HTML',
         ]);
 
         Log::info('Irrigation repeated', [

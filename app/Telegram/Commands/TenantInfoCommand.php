@@ -3,13 +3,14 @@
 namespace App\Telegram\Commands;
 
 use App\Models\CropPlan;
+use App\Models\Seed;
+use App\Models\TelegramUserTenant;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\TelegramDate;
 use Log;
 use Telegram\Bot\Commands\Command;
-use Illuminate\Support\Facades\Http;
-use App\Services\TenantTokenService;
-use App\Models\Tenant;
-use App\Support\TelegramDate;
-use App\Telegram\Commands\ChecksTelegramExpiration;
+use Telegram\Bot\Keyboard\Keyboard;
 
 class TenantInfoCommand extends Command
 {
@@ -23,9 +24,12 @@ class TenantInfoCommand extends Command
         try {
             $telegramUserId = $this->getUpdate()->getMessage()->getFrom()->getId();
 
-            // Check for valid (non-expired) association
             $existingAssociation = $this->checkTelegramAssociation($telegramUserId);
             if (!$existingAssociation) {
+                $this->replyWithMessage([
+                    'text' => '🔒 Tu asociación venció o no existe. Renovala con /auth TU_TOKEN.',
+                    'parse_mode' => 'HTML',
+                ]);
                 return;
             }
 
@@ -34,85 +38,105 @@ class TenantInfoCommand extends Command
             if (!$tenant) {
                 $this->replyWithMessage([
                     'text' => '❌ Primero debes autenticarte con /auth TU_TOKEN',
-                    'parse_mode' => 'HTML'
+                    'parse_mode' => 'HTML',
                 ]);
                 return;
             }
 
-            if ($tenant) {
-                $message = "ℹ️ <b>Información del Tenant</b>\n\n";
-                $message .= "🔹 <b>Nombre</b>: " . ($tenant->name ? htmlspecialchars($tenant->name, ENT_QUOTES, 'UTF-8') : 'N/A') . "\n";
-                $message .= "🔹 <b>Creado</b>: " . ($tenant->created_at ? htmlspecialchars(TelegramDate::format($tenant->created_at), ENT_QUOTES, 'UTF-8') : 'N/A') . "\n";
-                
-                // Get all associated Telegram users
-                $telegramUsers = \App\Models\TelegramUserTenant::where('tenant_id', $tenant->id)
-                    ->select('telegram_username','telegram_user_id')
-                    ->distinct()
-                    ->get();
-                
-                $message .= "🔹 <b>Usuarios Telegram</b> (" . $telegramUsers->count() . "):\n";
-                foreach ($telegramUsers as $user) {
-                    $message .= "    👤 " . ($user->telegram_username ? htmlspecialchars($user->telegram_username, ENT_QUOTES, 'UTF-8') : 'N/A') .
-                                " (" . ($user->telegram_user_id ? htmlspecialchars($user->telegram_user_id, ENT_QUOTES, 'UTF-8') : 'N/A') . ")\n";
-                }
+            $indoors = $tenant->indoors()
+                ->withCount([
+                    'plants as active_plants_count' => fn ($query) => $query->where('state', '!=', 'muerta'),
+                ])
+                ->orderBy('name')
+                ->get();
 
-                // Get all web users
-                $webUsers = \App\Models\User::where('tenant_id', $tenant->id)
-                    ->select('name', 'email')
-                    ->get();
-                
-                $message .= "🔹 <b>Usuarios Web</b> (" . $webUsers->count() . "):\n";
-                foreach ($webUsers as $user) {
-                    $message .= "    👤 " . ($user->name ? htmlspecialchars($user->name, ENT_QUOTES, 'UTF-8') : 'N/A') .
-                                " (" . ($user->email ? htmlspecialchars($user->email, ENT_QUOTES, 'UTF-8') : 'N/A') . ")\n";
-                }
-                $message .= "\n";
+            $totalPlants = $indoors->sum('active_plants_count');
+            $ownSeeds = Seed::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count();
+            $cropPlans = CropPlan::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count();
 
-                // Indoors with debug logging
-                \Log::debug('Loading indoors for tenant', ['tenant_id' => $tenant->id]);
-                $indoors = $tenant->indoors()->with([
-                    'plants' => function($query) {
-                        $query->where('state', '!=', 'muerta')->with('seedType');
-                    },
-                    'actions' => function ($q) {
-                        $q->latest()->limit(5);
-                    }
-                ])->get();
+            $telegramUsers = TelegramUserTenant::where('tenant_id', $tenant->id)
+                ->select('telegram_username', 'telegram_user_id')
+                ->distinct()
+                ->get();
 
-                // Summary
-                $totalPlants = $indoors->sum(function ($indoor) {
-                    return $indoor->plants->count();
-                });
+            $webUsers = User::where('tenant_id', $tenant->id)
+                ->select('name', 'email')
+                ->get();
 
-                $message .= "🏘️ <b>Indoors</b>: " . $indoors->count() . "\n";
-                $seeds = \App\Models\Seed::where('tenant_id', $tenant->id)->get();
+            $lines = [
+                '👤 <b>Mi grupo</b>',
+                '',
+                '🏷️ <b>Nombre:</b> '.e($tenant->name ?: 'Sin nombre'),
+            ];
 
-                $message .= "🌰 <b>Semillas propias</b>: " . $seeds->count() . "\n";
-                // Crop plans
-                $cropPlans = CropPlan::where('tenant_id', $tenant->id)->get();
-                $message .= "📅 <b>Planes de cultivo propios</b> (" . $cropPlans->count() . "):\n\n";
-                
-                $message .= "🔹 Plantas en total: " . $totalPlants . "\n";
-
-                foreach ($indoors as $indoor) {
-                    $message .= "    🏠 " . htmlspecialchars($indoor->name, ENT_QUOTES, 'UTF-8') . "\n    ├─ 🌱 " . $indoor->plants->count() . " plantas\n";
-                }
-
-                $this->replyWithMessage([
-                    'text' => $message,
-                    'parse_mode' => 'HTML'
-                ]);
-            } else {
-                $this->replyWithMessage([
-                    'text' => '❌ No se encontró información del tenant.',
-                    'parse_mode' => 'HTML'
-                ]);
+            if ($tenant->created_at) {
+                $lines[] = '📅 <b>Creado:</b> '.TelegramDate::format($tenant->created_at);
             }
+
+            $lines[] = '🏠 <b>Indoors:</b> '.$indoors->count();
+            $lines[] = '🌱 <b>Plantas activas:</b> '.$totalPlants;
+            $lines[] = '🌰 <b>Semillas propias:</b> '.$ownSeeds;
+            $lines[] = '📋 <b>Planes de cultivo:</b> '.$cropPlans;
+            $lines[] = '';
+
+            $lines[] = '👥 <b>Usuarios Telegram ('.$telegramUsers->count().'):</b>';
+            if ($telegramUsers->isEmpty()) {
+                $lines[] = '• Sin usuarios vinculados';
+            } else {
+                foreach ($telegramUsers as $user) {
+                    $username = trim((string) $user->telegram_username);
+                    $label = $username !== '' ? '@'.ltrim($username, '@') : 'Usuario';
+                    $lines[] = '• '.e($label).' ('.e((string) $user->telegram_user_id).')';
+                }
+            }
+
+            $lines[] = '';
+            $lines[] = '💻 <b>Usuarios web ('.$webUsers->count().'):</b>';
+            if ($webUsers->isEmpty()) {
+                $lines[] = '• Sin usuarios web';
+            } else {
+                foreach ($webUsers as $user) {
+                    $name = trim((string) $user->name);
+                    $email = trim((string) $user->email);
+                    $lines[] = '• '.e($name !== '' ? $name : 'Sin nombre').($email !== '' ? ' · '.e($email) : '');
+                }
+            }
+
+            $lines[] = '';
+            $lines[] = '🏠 <b>Plantas por indoor:</b>';
+            if ($indoors->isEmpty()) {
+                $lines[] = '• Todavía no hay indoors cargados';
+            } else {
+                foreach ($indoors as $indoor) {
+                    $count = (int) $indoor->active_plants_count;
+                    $lines[] = '• '.e($indoor->name).' — '.$count.' '.($count === 1 ? 'planta' : 'plantas');
+                }
+            }
+
+            $keyboard = Keyboard::make()->inline();
+            $keyboard->row([
+                Keyboard::inlineButton([
+                    'text' => '🌱 Mis plantas',
+                    'callback_data' => 'plants_page:0',
+                ]),
+                Keyboard::inlineButton([
+                    'text' => '📋 Últimas acciones',
+                    'callback_data' => 'actions_page:0',
+                ]),
+            ]);
+
+            $this->replyWithMessage([
+                'text' => implode("\n", $lines),
+                'parse_mode' => 'HTML',
+                'reply_markup' => $keyboard,
+            ]);
+
         } catch (\Exception $e) {
             $this->replyWithMessage([
-                'text' => '❌ Error de conexión: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'),
-                'parse_mode' => 'HTML'
+                'text' => '❌ Error: '.htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'),
+                'parse_mode' => 'HTML',
             ]);
+            Log::error('TenantInfoCommand error: '.$e->getMessage());
         }
     }
 }

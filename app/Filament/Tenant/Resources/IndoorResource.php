@@ -258,9 +258,9 @@ class IndoorResource extends Resource
                                 TextColumn::make('type')
                                     ->label(__('Tipo de espacio'))
                                     ->icon('heroicon-o-map-pin')
-                                    ->formatStateUsing(fn ($state, $record): string => $record->typeLabel())
+                                    ->formatStateUsing(fn ($state, ?Indoor $record): string => $record?->typeLabel() ?? __('Interior'))
                                     ->badge()
-                                    ->color(fn ($record): string => match ($record->type) {
+                                    ->color(fn (?Indoor $record): string => match ($record?->type) {
                                         'balcony' => 'warning',
                                         'terrace' => 'info',
                                         'outdoor' => 'success',
@@ -271,15 +271,15 @@ class IndoorResource extends Resource
                                 TextColumn::make('sun_exposure')
                                     ->label(__('Exposición solar'))
                                     ->icon('heroicon-o-sun')
-                                    ->state(fn ($record): string => $record->sunExposureLabel() ?? '—')
-                                    ->visible(fn ($record): bool => $record->isOutdoor())
+                                    ->state(fn (?Indoor $record): string => $record?->sunExposureLabel() ?? '—')
+                                    ->visible(fn (?Indoor $record): bool => $record?->isOutdoor() ?? false)
                                     ->alignCenter(),
 
                                 TextColumn::make('postal_code')
                                     ->label(__('Código postal'))
                                     ->icon('heroicon-o-envelope')
-                                    ->state(fn ($record): string => $record->postal_code ?? '—')
-                                    ->visible(fn ($record): bool => $record->isOutdoor())
+                                    ->state(fn (?Indoor $record): string => $record?->postal_code ?? '—')
+                                    ->visible(fn (?Indoor $record): bool => $record?->isOutdoor() ?? false)
                                     ->alignCenter(),
                             ])
                             ->extraAttributes(['class' => 'gap-3 py-2']),
@@ -317,7 +317,11 @@ class IndoorResource extends Resource
                                 TextColumn::make('lighting_system')
                                     ->label(__('Lighting System'))
                                     ->icon('heroicon-o-sun')
-                                    ->state(function ($record): string {
+                                    ->state(function (?Indoor $record): string {
+                                    if ($record === null) {
+                                        return '—';
+                                    }
+
                                         if (empty($record->lamps)) {
                                             return __('No lighting system installed');
                                         }
@@ -329,7 +333,7 @@ class IndoorResource extends Resource
 
                                         return $lamps->join(", ");
                                     })
-                                    ->visible(fn ($record): bool => ! $record->isOutdoor())
+                                    ->visible(fn (?Indoor $record): bool => ! ($record?->isOutdoor() ?? false))
                                     ->listWithLineBreaks()
                                     ->extraAttributes(['class' => 'indoor-info-section']),
 
@@ -337,7 +341,11 @@ class IndoorResource extends Resource
                                 TextColumn::make('ventilation_system')
                                     ->label(__('Ventilation System'))
                                     ->icon('heroicon-o-arrow-path')
-                                    ->state(function ($record): string {
+                                    ->state(function (?Indoor $record): string {
+                                    if ($record === null) {
+                                        return '—';
+                                    }
+
                                         if (empty($record->fans)) {
                                             return __('No ventilation system installed');
                                         }
@@ -354,7 +362,7 @@ class IndoorResource extends Resource
 
                                         return __('Fans: :fans', ['fans' => $groupedFans]);
                                     })
-                                    ->visible(fn ($record): bool => ! $record->isOutdoor())
+                                    ->visible(fn (?Indoor $record): bool => ! ($record?->isOutdoor() ?? false))
                                     ->listWithLineBreaks()
                                     ->extraAttributes(['class' => 'indoor-info-section']),
                             ])
@@ -366,7 +374,11 @@ class IndoorResource extends Resource
                                 TextColumn::make('specifications')
                                 ->label(__('Technical Specifications'))
                                 ->icon('heroicon-o-cube')
-                                ->state(function ($record): string {
+                                ->state(function (?Indoor $record): string {
+                                    if ($record === null) {
+                                        return '—';
+                                    }
+
                                     if ($record->large === null && $record->width === null && $record->height === null) {
                                         return __('Sin medidas cargadas');
                                     }
@@ -378,7 +390,11 @@ class IndoorResource extends Resource
                                 TextColumn::make('monitoring_systems')
                                     ->label(__('Control Systems'))
                                     ->icon('heroicon-o-chart-bar-square')
-                                    ->state(function ($record): string {
+                                    ->state(function (?Indoor $record): string {
+                                    if ($record === null) {
+                                        return '—';
+                                    }
+
                                         $systems = [];
                                         if ($record->hygometer)
                                             $systems[] = "Higrometro";
@@ -389,7 +405,7 @@ class IndoorResource extends Resource
                                             ? __('No control systems installed')
                                             : implode(", ", $systems);
                                     })
-                                    ->visible(fn ($record): bool => ! $record->isOutdoor())
+                                    ->visible(fn (?Indoor $record): bool => ! ($record?->isOutdoor() ?? false))
                                     ->listWithLineBreaks()
                                     ->extraAttributes(['class' => 'indoor-info-section']),
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Tenant\Resources\IndoorResource\Pages\CreateIndoor;
+use App\Filament\Tenant\Resources\IndoorResource\Pages\ListIndoors;
 use App\Models\Indoor;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,6 +98,28 @@ class EspacioExteriorFormTest extends TestCase
         $this->assertNull($indoor->large);
         $this->assertNull($indoor->width);
         $this->assertNull($indoor->height);
+    }
+
+    public function test_la_lista_muestra_el_balcon_con_su_tipo_y_condiciones(): void
+    {
+        ['tenantId' => $tenantId, 'userId' => $userId] = $this->entorno();
+
+        $balcon = Indoor::withoutGlobalScopes()->create([
+            'name' => 'Balcón Norte',
+            'type' => 'balcony',
+            'postal_code' => '1425',
+            'sun_exposure' => 'full_sun',
+            'tenant_id' => $tenantId,
+        ]);
+
+        $this->actingAs(User::find($userId));
+
+        Livewire::test(ListIndoors::class)
+            ->assertCanSeeTableRecords([$balcon])
+            ->assertSee('Balcón Norte')
+            ->assertSee('Balcón')
+            ->assertSee('Pleno sol')
+            ->assertSee('1425');
     }
 
     public function test_un_indoor_sigue_pidiendo_las_medidas(): void

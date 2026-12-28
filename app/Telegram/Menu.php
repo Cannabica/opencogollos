@@ -15,7 +15,8 @@ final class Menu
     public const BUTTONS = [
         ['🌱 Mis plantas', '🏠 Mis indoors'],
         ['📋 Últimas acciones', '💧 Repetir riego'],
-        ['👤 Mi grupo', '❓ Ayuda'],
+        ['➕ Registrar acción', '👤 Mi grupo'],
+        ['❓ Ayuda'],
     ];
 
     /** Etiqueta normalizada (minúsculas, sin emoji ni acentos) => nombre del comando. */
@@ -24,6 +25,8 @@ final class Menu
         'mis indoors' => 'indoordetails',
         'ultimas acciones' => 'acciones',
         'repetir riego' => 'repetirriego',
+        'registrar accion' => 'registrar',
+        'registrar' => 'registrar',
         'mi grupo' => 'tenantinfo',
         'ayuda' => 'help',
     ];

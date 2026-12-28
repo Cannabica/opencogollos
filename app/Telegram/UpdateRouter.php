@@ -2,6 +2,7 @@
 
 namespace App\Telegram;
 
+use App\Services\TelegramActionFlowService;
 use App\Services\TelegramObservationService;
 use Telegram\Bot\Laravel\Facades\Telegram;
 use Telegram\Bot\Objects\Message;
@@ -71,6 +72,17 @@ class UpdateRouter
 
             if ($isWaitingDescription && (! $isCommand || in_array($command, ['skip', 'cancelar'], true))) {
                 Telegram::triggerCommand('observationdescription', $update);
+
+                return;
+            }
+
+            // Flujo de registro guiado esperando un dato libre (cantidad de riego o nota).
+            $flowState = cache()->get(TelegramActionFlowService::CACHE_PREFIX.$userId);
+            $flowStep = is_array($flowState) ? ($flowState['step'] ?? null) : null;
+            $isWaitingActionText = in_array($flowStep, ['awaiting_irrigation_amount', 'awaiting_application_note'], true);
+
+            if ($isWaitingActionText && (! $isCommand || in_array($command, ['skip', 'cancelar'], true))) {
+                Telegram::triggerCommand('actioninput', $update);
 
                 return;
             }

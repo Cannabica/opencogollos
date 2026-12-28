@@ -17,9 +17,10 @@ class HelpCommand extends Command
     {
         $text = "❓ <b>Ayuda</b>\n\n";
         $text .= "Esto es lo que podés hacer desde el chat:\n\n";
-        $text .= "🌱 <b>Mis plantas</b> — /plantslist\n";
-        $text .= "🏠 <b>Mis indoors</b> — /indoordetails\n";
-        $text .= "📋 <b>Últimas acciones</b> — /acciones\n";
+        $text .= "🌱 <b>Mis plantas</b> — /plantslist (con filtros por indoor y estado)\n";
+        $text .= "🏠 <b>Mis indoors</b> — /indoordetails (tocá un indoor para ver su detalle)\n";
+        $text .= "📋 <b>Últimas acciones</b> — /acciones (paginadas y con filtros)\n";
+        $text .= "➕ <b>Registrar acción</b> — /registrar (riego, poda, aplicación, trasplante, baja, cambio de estado)\n";
         $text .= "💧 <b>Repetir el último riego</b> — /repetirriego\n";
         $text .= "👤 <b>Mi grupo</b> — /tenantinfo\n";
         $text .= "🌰 <b>Mis semillas</b> — /seedslist\n\n";

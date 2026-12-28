@@ -63,9 +63,9 @@ class SendDelayedProductNotificationTest extends TestCase
 
         $text = (string) $calls[0]['params']['text'];
         $this->assertStringContainsString('Es momento de aplicar', $text);
-        $this->assertStringContainsString('flora', $text);
+        $this->assertStringContainsString('Floración', $text);
         $this->assertStringContainsString('3 plantas', $text);
-        $this->assertSame('Markdown', (string) $calls[0]['params']['parse_mode']);
+        $this->assertSame('HTML', (string) $calls[0]['params']['parse_mode']);
         $this->assertSame('emulador-cultivador', $calls[0]['token']);
     }
 

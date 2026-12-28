@@ -50,6 +50,8 @@ return [
                 'photo',
                 'help',
                 'observationdescription',
+                'registrar',
+                'actioninput',
             ],
         ],
 
@@ -326,6 +328,8 @@ return [
         'repetirriego' => App\Telegram\Commands\RepeatLastIrrigationCommand::class,
         'help' => App\Telegram\Commands\HelpCommand::class,
         'observationdescription' => App\Telegram\Commands\ObservationDescriptionCommand::class,
+        'registrar' => App\Telegram\Commands\RegisterActionCommand::class,
+        'actioninput' => App\Telegram\Commands\ActionInputCommand::class,
 
         // Comandos del bot de administración (superadmin)
         'admin_start' => App\Telegram\Admin\Commands\StartCommand::class,

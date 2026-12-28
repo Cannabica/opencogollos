@@ -455,6 +455,19 @@ class ObservationFlowTest extends TestCase
         $this->assertStringNotContainsString('TOKEN_SECRETO_123', $respuesta);
     }
 
+    private function replyMarkup(array $params): string
+    {
+        $markup = $params['reply_markup'] ?? null;
+        if (is_string($markup)) {
+            $decoded = json_decode($markup, true);
+            if (is_array($decoded)) {
+                $markup = $decoded;
+            }
+        }
+
+        return json_encode($markup ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
     private function agregarPlanta(array $grupo, string $nombre): Plant
     {
         return Plant::create([
@@ -465,6 +478,39 @@ class ObservationFlowTest extends TestCase
             'flowerpot' => '11L',
             'capacity' => 11,
         ]);
+    }
+
+
+    private function prepararTiposDeAccion(): void
+    {
+        $tipos = [
+            1 => ['Riego', 'RegisterIrrigation'],
+            2 => ['Poda', 'RegisterPruning'],
+            3 => ['Aplicación', 'RegisterApplication'],
+            4 => ['Trasplante', 'RegisterTransplant'],
+            5 => ['Observación con foto', 'RegisterObservation'],
+            6 => ['Baja de planta', 'RegisterDeath'],
+            7 => ['Cambio de estado', 'RegisterState'],
+        ];
+
+        foreach ($tipos as $id => [$name, $class]) {
+            $full = 'App\\Utilities\\PlantActions\\'.$class;
+            if (DB::table('action_types')->where('id', $id)->exists()) {
+                DB::table('action_types')->where('id', $id)->update([
+                    'name' => $name,
+                    'action_class' => $full,
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('action_types')->insert([
+                    'id' => $id,
+                    'name' => $name,
+                    'action_class' => $full,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
     }
 
     private function tipoRiego(): ActionType
@@ -831,10 +877,21 @@ class ObservationFlowTest extends TestCase
 
         $this->correrComando('indoordetails', $this->updateDeTexto('/indoordetails', self::CHAT_A));
 
-        $text = $this->respuestas();
+        $listParams = $this->fake->lastCall()['params'];
+        $listText = (string) $listParams['text'];
+        $listMarkup = json_encode($listParams['reply_markup'], JSON_UNESCAPED_UNICODE);
 
-        $this->assertStringContainsString('Mis indoors', $text);
-        $this->assertStringContainsString('60×90×160 cm', $text);
+        $this->assertStringContainsString('Mis indoors', $listText);
+        $this->assertStringContainsString('INDOOR-A', $listText);
+        $this->assertStringContainsString('60×90×160 cm', $listText);
+        $this->assertStringContainsString('indoor_detail:'.$grupo['indoor']->id, $listMarkup);
+        $this->assertStringNotContainsString('├', $listText);
+
+        // El equipamiento y la programación viven en el detalle del indoor.
+        $this->ruta($this->updateDeCallback('indoor_detail:'.$grupo['indoor']->id, self::CHAT_A));
+        $text = (string) $this->fake->lastCall()['params']['text'];
+
+        $this->assertStringContainsString('INDOOR-A', $text);
         $this->assertStringContainsString('150W LED', $text);
         $this->assertStringContainsString('1 ventilador (4″)', $text);
         $this->assertStringContainsString('Higrómetro: sí', $text);
@@ -858,6 +915,7 @@ class ObservationFlowTest extends TestCase
         ]);
 
         $this->correrComando('indoordetails', $this->updateDeTexto('/indoordetails', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('indoor_detail:'.$grupo['indoor']->id, self::CHAT_A));
 
         $text = $this->respuestas();
 
@@ -961,5 +1019,496 @@ class ObservationFlowTest extends TestCase
         $this->assertStringContainsString('PLANTA-A', (string) $confirmacion['params']['text']);
         $this->assertStringNotContainsString('*', (string) $confirmacion['params']['text']);
         $this->assertStringNotContainsString('litros', (string) $confirmacion['params']['text']);
+    }
+
+    // ------------------------------------------------------------------
+    // Pendientes 4-9: filtros, drill-down, onboarding, registro guiado,
+    // guardrail de floración y recordatorios accionables
+    // ------------------------------------------------------------------
+
+    public function test_plantas_filtra_por_indoor_y_estado_y_trunca_labels_largos(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A);
+        $floracion = $this->agregarPlanta($grupo, 'ZZZ-PLANTA-FLORACION');
+        $floracion->update(['state' => 'Etapa Floracion']);
+        $larga = $this->agregarPlanta($grupo, 'PLANTA-CON-UN-NOMBRE-EXTREMADAMENTE-LARGO');
+
+        $this->correrComando('plantslist', $this->updateDeTexto('/plantslist', self::CHAT_A));
+
+        $params = $this->fake->lastCall()['params'];
+        $markup = $this->replyMarkup($params);
+        $this->assertStringContainsString('plants_filter:indoor', $markup);
+        $this->assertStringContainsString('plants_filter:state', $markup);
+        $this->assertStringContainsString('…', $markup, 'El label largo del botón debe truncarse con …');
+        $this->assertStringNotContainsString('PLANTA-CON-UN-NOMBRE-EXTREMADAMENTE-LARGO', $markup);
+
+        // Menú de filtro por indoor
+        $this->ruta($this->updateDeCallback('plants_filter:indoor', self::CHAT_A));
+        $menu = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('Elegí un indoor', (string) $menu['text']);
+        $this->assertStringContainsString('plants_indoor:'.$grupo['indoor']->id.':0', $this->replyMarkup($menu));
+
+        // Filtro por estado: sólo floración
+        $this->ruta($this->updateDeCallback('plants_state:floracion:0', self::CHAT_A));
+        $filtrado = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('ZZZ-PLANTA-FLORACION', (string) $filtrado['text']);
+        $this->assertStringNotContainsString('PLANTA-A', (string) $filtrado['text']);
+        $this->assertStringContainsString('Floración', (string) $filtrado['text']);
+        $this->assertStringContainsString('Quitar filtro', $this->replyMarkup($filtrado));
+        $this->assertStringContainsString('plants_page:0', $this->replyMarkup($filtrado));
+    }
+
+    public function test_plantas_filtro_sin_resultados_ofrece_quitar_filtro(): void
+    {
+        $this->grupo('A', self::CHAT_A);
+
+        $this->ruta($this->updateDeCallback('plants_state:cosecha:0', self::CHAT_A));
+
+        $params = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('No hay plantas activas con ese filtro', (string) $params['text']);
+        $this->assertStringContainsString('plants_page:0', json_encode($params['reply_markup'], JSON_UNESCAPED_UNICODE));
+    }
+
+    public function test_acciones_pagina_y_filtra_por_indoor_y_tipo(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A);
+        $riego = $this->tipoRiego();
+        $this->tipoAccion(2, 'Poda');
+
+        for ($i = 0; $i < 6; $i++) {
+            $accion = Action::withoutGlobalScope(TenantScope::class)->create([
+                'action_type_id' => $riego->id,
+                'action_date' => now()->subDays($i),
+                'indoor_id' => $grupo['indoor']->id,
+                'tenant_id' => $grupo['tenant']->id,
+                'data' => ['irrigation' => ['irrigation_type' => 'liters', 'liters' => 2]],
+            ]);
+            $accion->plants()->attach($grupo['plant']->id);
+        }
+
+        $poda = Action::withoutGlobalScope(TenantScope::class)->create([
+            'action_type_id' => 2,
+            'action_date' => now()->subHour(),
+            'indoor_id' => $grupo['indoor']->id,
+            'tenant_id' => $grupo['tenant']->id,
+            'data' => ['pruning' => ['pruning_type' => ['apical']]],
+        ]);
+        $poda->plants()->attach($grupo['plant']->id);
+
+        $this->ruta($this->updateDeCallback('actions_page:0', self::CHAT_A));
+        $p1 = $this->fake->lastCall()['params'];
+        $m1 = json_encode($p1['reply_markup'], JSON_UNESCAPED_UNICODE);
+
+        $this->assertStringContainsString('1–5 de 7', (string) $p1['text']);
+        $this->assertStringContainsString('Página 1/2', (string) $p1['text']);
+        $this->assertStringContainsString('actions_page:1', $m1);
+        $this->assertStringContainsString('actions_filter:indoor', $m1);
+        $this->assertStringContainsString('actions_filter:type', $m1);
+
+        $this->ruta($this->updateDeCallback('actions_page:1', self::CHAT_A));
+        $p2 = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('6–7 de 7', (string) $p2['text']);
+        $this->assertStringContainsString('Página 2/2', (string) $p2['text']);
+        $this->assertStringContainsString('actions_page:0', json_encode($p2['reply_markup'], JSON_UNESCAPED_UNICODE));
+
+        // Filtro por tipo: sólo la poda
+        $this->ruta($this->updateDeCallback('actions_type:2:0', self::CHAT_A));
+        $tipo = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('Poda', (string) $tipo['text']);
+        $this->assertStringContainsString('1–1 de 1', (string) $tipo['text']);
+        $this->assertStringContainsString('actiondetails:'.$poda->id, json_encode($tipo['reply_markup'], JSON_UNESCAPED_UNICODE));
+        $this->assertStringNotContainsString('💧 Riego', (string) $tipo['text']);
+
+        // Filtro por indoor
+        $this->ruta($this->updateDeCallback('actions_filter:indoor', self::CHAT_A));
+        $menuIndoor = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('actions_indoor:'.$grupo['indoor']->id.':0', json_encode($menuIndoor['reply_markup'], JSON_UNESCAPED_UNICODE));
+
+        $this->ruta($this->updateDeCallback('actions_indoor:'.$grupo['indoor']->id.':0', self::CHAT_A));
+        $porIndoor = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('INDOOR-A', (string) $porIndoor['text']);
+        $this->assertStringContainsString('1–5 de 7', (string) $porIndoor['text']);
+        $this->assertStringContainsString('actions_indoor:'.$grupo['indoor']->id.':1', json_encode($porIndoor['reply_markup'], JSON_UNESCAPED_UNICODE));
+    }
+
+    public function test_indoors_lista_y_detalle_navegan_a_plantas_acciones_y_vuelven(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A);
+        $riego = $this->tipoRiego();
+        $this->crearRiego($grupo, $riego);
+
+        $this->correrComando('indoordetails', $this->updateDeTexto('/indoordetails', self::CHAT_A));
+
+        $list = $this->fake->lastCall()['params'];
+        $listMarkup = json_encode($list['reply_markup'], JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('Mis indoors', (string) $list['text']);
+        $this->assertStringContainsString('indoor_detail:'.$grupo['indoor']->id, $listMarkup);
+
+        $this->ruta($this->updateDeCallback('indoor_detail:'.$grupo['indoor']->id, self::CHAT_A));
+        $detalle = $this->fake->lastCall()['params'];
+        $detalleMarkup = json_encode($detalle['reply_markup'], JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('INDOOR-A', (string) $detalle['text']);
+        $this->assertStringContainsString('Programación:', (string) $detalle['text']);
+        $this->assertStringContainsString('plants_indoor:'.$grupo['indoor']->id.':0', $detalleMarkup);
+        $this->assertStringContainsString('actions_indoor:'.$grupo['indoor']->id.':0', $detalleMarkup);
+        $this->assertStringContainsString('indoor_list', $detalleMarkup);
+
+        $this->ruta($this->updateDeCallback('plants_indoor:'.$grupo['indoor']->id.':0', self::CHAT_A));
+        $plantas = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('INDOOR-A', (string) $plantas['text']);
+        $this->assertStringContainsString('PLANTA-A', (string) $plantas['text']);
+
+        $this->ruta($this->updateDeCallback('actions_indoor:'.$grupo['indoor']->id.':0', self::CHAT_A));
+        $acciones = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('INDOOR-A', (string) $acciones['text']);
+        $this->assertStringContainsString('Riego', (string) $acciones['text']);
+
+        $this->ruta($this->updateDeCallback('indoor_list', self::CHAT_A));
+        $this->assertStringContainsString('Mis indoors', (string) $this->fake->lastCall()['params']['text']);
+    }
+
+    public function test_start_sin_asociacion_muestra_onboarding_con_botones_y_no_requiere_auth(): void
+    {
+        config(['platform.platform_url' => 'https://panel.test']);
+
+        $this->correrComando('start', $this->updateDeTexto('/start', self::CHAT_B));
+
+        $params = $this->fake->lastCall()['params'];
+        $text = (string) $params['text'];
+        $markup = $this->replyMarkup($params);
+
+        $this->assertStringContainsString('Para vincular tu cuenta', $text);
+        $this->assertStringContainsString('Mi grupo', $text);
+        $this->assertStringContainsString('/auth TU_TOKEN', $text);
+        $this->assertStringNotContainsString('vas a necesitar autenticarte', $text);
+        $this->assertStringContainsString('https://panel.test/tenant/tenant-page', $markup);
+        $this->assertStringContainsString('onboarding:how', $markup);
+        $this->assertStringContainsString('onboarding:auth', $markup);
+
+        // Los botones de onboarding responden sin asociación activa.
+        $this->ruta($this->updateDeCallback('onboarding:auth', self::CHAT_B));
+        $auth = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('Vincular tu cuenta', (string) $auth['text']);
+        $this->assertStringContainsString('/auth TU_TOKEN', (string) $auth['text']);
+
+        $this->ruta($this->updateDeCallback('onboarding:how', self::CHAT_B));
+        $this->assertStringContainsString('Cómo funciona', (string) $this->fake->lastCall()['params']['text']);
+    }
+
+    public function test_start_vinculado_muestra_bienvenida_corta_y_menu_con_registrar(): void
+    {
+        $this->grupo('A', self::CHAT_A);
+
+        $this->correrComando('start', $this->updateDeTexto('/start', self::CHAT_A));
+
+        $params = $this->fake->lastCall()['params'];
+        $text = (string) $params['text'];
+        $markup = $this->replyMarkup($params);
+
+        $this->assertStringContainsString('Buenas', $text);
+        $this->assertStringContainsString('Ya estás vinculado', $text);
+        $this->assertStringContainsString('GRUPO-A', $text);
+        $this->assertStringNotContainsString('vas a necesitar autenticarte', $text);
+        $this->assertStringContainsString('Registrar acción', $markup);
+    }
+
+    public function test_help_menciona_registrar_accion(): void
+    {
+        $this->grupo('A', self::CHAT_A);
+
+        $this->correrComando('help', $this->updateDeTexto('/help', self::CHAT_A));
+
+        $texto = $this->respuestas();
+        $this->assertStringContainsString('/registrar', $texto);
+        $this->assertStringContainsString('Registrar acción', $texto);
+    }
+
+    public function test_registrar_riego_con_preset_crea_accion_una_sola_vez(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $this->correrComando('registrar', $this->updateDeTexto('/registrar', self::CHAT_A));
+        $this->assertStringContainsString('Registrar acción', (string) $this->fake->lastCall()['params']['text']);
+
+        $this->ruta($this->updateDeCallback('flow:type:1', self::CHAT_A));
+        $indoorMenu = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('flow:indoor:'.$grupo['indoor']->id, json_encode($indoorMenu['reply_markup'], JSON_UNESCAPED_UNICODE));
+
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:toggle:'.$grupo['plant']->id, self::CHAT_A));
+        $seleccion = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('Continuar (1)', json_encode($seleccion['reply_markup'], JSON_UNESCAPED_UNICODE));
+
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $riegoView = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('¿Cuánta agua?', (string) $riegoView['text']);
+        $this->assertStringContainsString('flow:irr:l:2', json_encode($riegoView['reply_markup'], JSON_UNESCAPED_UNICODE));
+
+        $this->ruta($this->updateDeCallback('flow:irr:l:2', self::CHAT_A));
+
+        $accion = Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 1)->firstOrFail();
+        $this->assertEquals(['irrigation' => ['irrigation_type' => 'liters', 'liters' => 2]], $accion->data);
+        $this->assertSame([$grupo['plant']->id], $accion->plants()->pluck('plants.id')->all());
+        $success = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('Riego registrado', (string) $success['text']);
+        $this->assertStringContainsString('2 L', (string) $success['text']);
+        $this->assertStringContainsString('PLANTA-A', (string) $success['text']);
+        $this->assertStringContainsString('flow:type_menu', json_encode($success['reply_markup'], JSON_UNESCAPED_UNICODE));
+
+        // Doble tap del mismo preset: la sesión ya se consumió, no duplica la acción.
+        $this->ruta($this->updateDeCallback('flow:irr:l:2', self::CHAT_A));
+        $this->assertSame(1, Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 1)->count());
+        $this->assertNull(cache()->get(\App\Services\TelegramActionFlowService::CACHE_PREFIX.self::CHAT_A));
+    }
+
+    public function test_registrar_riego_otro_valor_por_texto_interpreta_ml(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $this->correrComando('registrar', $this->updateDeTexto('/registrar', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:1', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:all', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:irr:other', self::CHAT_A));
+
+        $prompt = $this->fake->lastCall();
+        $this->assertSame('sendMessage', $prompt['endpoint']);
+        $markup = $this->replyMarkup($prompt['params']);
+        $this->assertStringContainsString('force_reply', $markup);
+
+        $this->ruta($this->updateDeTexto('750 ml', self::CHAT_A, false));
+
+        $accion = Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 1)->firstOrFail();
+        $this->assertSame('liters', $accion->data['irrigation']['irrigation_type']);
+        $this->assertEquals(0.75, $accion->data['irrigation']['liters']);
+        $this->assertStringContainsString('0.75 L', (string) $this->fake->lastCall()['params']['text']);
+    }
+
+    public function test_registrar_poda_multiseleccion_y_aplicacion_con_nota(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        // Poda con dos tipos
+        $this->correrComando('registrar', $this->updateDeTexto('/registrar', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:2', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:all', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:prune:apical', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:prune:topping', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:prune_done', self::CHAT_A));
+
+        $poda = Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 2)->firstOrFail();
+        $this->assertEqualsCanonicalizing(['apical', 'topping'], $poda->data['pruning']['pruning_type']);
+        $this->assertStringContainsString('Poda registrada', (string) $this->fake->lastCall()['params']['text']);
+
+        // Aplicación con nota de producto por texto
+        $this->ruta($this->updateDeCallback('flow:type_menu', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:3', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:toggle:'.$grupo['plant']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:app:flora', self::CHAT_A));
+        $this->assertStringContainsString('force_reply', $this->replyMarkup($this->fake->lastCall()['params']));
+
+        $this->ruta($this->updateDeTexto('BioBizz Bloom', self::CHAT_A, false));
+
+        $app = Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 3)->firstOrFail();
+        $this->assertSame('flora', $app->data['product_application']['application_type']);
+        $this->assertSame('BioBizz Bloom', $app->data['product_application']['observation']);
+        $this->assertStringContainsString('Aplicación registrada', (string) $this->fake->lastCall()['params']['text']);
+    }
+
+    public function test_registrar_trasplante_actualiza_planta_y_baja_la_marca_muerta(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        // Trasplante a maceta plástica de 15 L
+        $this->correrComando('registrar', $this->updateDeTexto('/registrar', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:4', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:toggle:'.$grupo['plant']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:pot:plastic', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:cap:15', self::CHAT_A));
+
+        $trasplante = Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 4)->firstOrFail();
+        $this->assertSame('Plásticas', $trasplante->data['transplant']['new_flowerpot']);
+        $this->assertSame(15, $trasplante->data['transplant']['new_capacity']);
+        $grupo['plant']->refresh();
+        $this->assertSame('Plásticas', $grupo['plant']->flowerpot);
+        $this->assertSame(15, (int) $grupo['plant']->capacity);
+
+        // Baja de planta: pide confirmación y recién ahí marca muerta
+        $this->ruta($this->updateDeCallback('flow:type_menu', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:6', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:toggle:'.$grupo['plant']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $confirm = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('Baja de planta', (string) $confirm['text']);
+        $this->assertStringContainsString('flow:confirm', json_encode($confirm['reply_markup'], JSON_UNESCAPED_UNICODE));
+
+        $this->ruta($this->updateDeCallback('flow:confirm', self::CHAT_A));
+
+        $baja = Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 6)->firstOrFail();
+        $this->assertSame([$grupo['plant']->id], $baja->plants()->pluck('plants.id')->all());
+        $grupo['plant']->refresh();
+        $this->assertSame('muerta', $grupo['plant']->state);
+        $this->assertStringContainsString('Baja de planta registrada', (string) $this->fake->lastCall()['params']['text']);
+    }
+
+    public function test_cambio_de_estado_a_floracion_muestra_presupuesto_y_confirma(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $this->correrComando('registrar', $this->updateDeTexto('/registrar', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:7', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:toggle:'.$grupo['plant']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:state:floracion', self::CHAT_A));
+
+        $confirm = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('Cambio de estado a Floración', (string) $confirm['text']);
+        $this->assertStringContainsString('En floración:</b> 1 de 9', (string) $confirm['text']);
+        $this->assertStringContainsString('flow:confirm', json_encode($confirm['reply_markup'], JSON_UNESCAPED_UNICODE));
+        $this->assertSame(0, Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 7)->count());
+
+        $this->ruta($this->updateDeCallback('flow:confirm', self::CHAT_A));
+
+        $cambio = Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 7)->firstOrFail();
+        $this->assertSame('Etapa Floracion', $cambio->data['change_state']['state']);
+        $grupo['plant']->refresh();
+        $this->assertSame('Etapa Floracion', $grupo['plant']->state);
+    }
+
+    public function test_cambio_de_estado_a_floracion_bloquea_si_supera_el_limite_legal(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+        $grupo['plant']->update(['state' => 'Etapa Floracion']);
+
+        for ($i = 1; $i <= 8; $i++) {
+            $p = $this->agregarPlanta($grupo, 'FLORA-'.$i);
+            $p->update(['state' => 'Etapa Floracion']);
+        }
+        $vegetativa = $this->agregarPlanta($grupo, 'VEGE-1');
+
+        $this->correrComando('registrar', $this->updateDeTexto('/registrar', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:7', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:toggle:'.$vegetativa->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:state:floracion', self::CHAT_A));
+
+        $bloqueo = $this->fake->lastCall()['params'];
+        $this->assertStringContainsString('No puedo registrar una novena floración', (string) $bloqueo['text']);
+        $this->assertStringContainsString('Res. 1780/2025', (string) $bloqueo['text']);
+        $this->assertStringContainsString('9 de 9', (string) $bloqueo['text']);
+        $this->assertStringContainsString('flow:states', json_encode($bloqueo['reply_markup'], JSON_UNESCAPED_UNICODE));
+        $this->assertStringContainsString('plants_page:0', json_encode($bloqueo['reply_markup'], JSON_UNESCAPED_UNICODE));
+        $this->assertSame(0, Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 7)->count());
+        $vegetativa->refresh();
+        $this->assertSame('Vegetativa', $vegetativa->state);
+
+        // Puede elegir otro estado sin quedar trabado
+        $this->ruta($this->updateDeCallback('flow:states', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:state:vegetativa', self::CHAT_A));
+        $this->assertSame(1, Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 7)->count());
+    }
+
+    public function test_registrar_accion_no_permite_usar_indoor_de_otro_tenant(): void
+    {
+        $this->prepararTiposDeAccion();
+        $this->grupo('A', self::CHAT_A);
+        $grupoB = $this->grupo('B', self::CHAT_B);
+
+        $this->correrComando('registrar', $this->updateDeTexto('/registrar', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:1', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupoB['indoor']->id, self::CHAT_A));
+
+        $this->assertStringContainsString('No se encontró el indoor', (string) $this->fake->lastCall()['params']['text']);
+        $this->assertSame(0, Action::withoutGlobalScope(TenantScope::class)->where('tenant_id', $grupoB['tenant']->id)->count());
+    }
+
+    public function test_recordatorio_de_aplicacion_es_accionable_desde_telegram(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $accion = Action::withoutGlobalScope(TenantScope::class)->create([
+            'action_type_id' => 3,
+            'action_date' => now(),
+            'indoor_id' => $grupo['indoor']->id,
+            'tenant_id' => $grupo['tenant']->id,
+            'data' => ['product_application' => [
+                'application_type' => 'flora',
+                'reminder_time' => '1d',
+                'observation' => 'BioBizz Bloom',
+                'comments' => '',
+            ]],
+        ]);
+        $accion->plants()->attach($grupo['plant']->id);
+
+        (new \App\Jobs\SendDelayedProductNotification('flora', 1, $grupo['tenant']->id, $accion->id))->handle();
+
+        $jobCall = $this->fake->lastCall();
+        $this->assertSame('sendMessage', $jobCall['endpoint']);
+        $this->assertSame('HTML', $jobCall['params']['parse_mode']);
+        $markup = json_encode($jobCall['params']['reply_markup'], JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('reminder:do:'.$accion->id, $markup);
+        $this->assertStringContainsString('reminder:snooze:'.$accion->id, $markup);
+        $this->assertStringContainsString('reminder:dismiss:'.$accion->id, $markup);
+
+        // "Registrar ahora" crea una aplicación nueva con las mismas plantas
+        $this->ruta($this->updateDeCallback('reminder:do:'.$accion->id, self::CHAT_A));
+        $this->assertSame(2, Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 3)->count());
+        $nueva = Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 3)->orderByDesc('id')->firstOrFail();
+        $this->assertSame($accion->id !== $nueva->id, true);
+        $this->assertSame([$grupo['plant']->id], $nueva->plants()->pluck('plants.id')->all());
+        $this->assertStringContainsString('Aplicación registrada', (string) $this->fake->lastCall()['params']['text']);
+
+        // "Descartar" edita el mensaje y no crea nada
+        $this->ruta($this->updateDeCallback('reminder:dismiss:'.$accion->id, self::CHAT_A));
+        $this->assertStringContainsString('Recordatorio descartado', (string) $this->fake->lastCall()['params']['text']);
+
+        // "Posponer" reencola el recordatorio para mañana
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->ruta($this->updateDeCallback('reminder:snooze:'.$accion->id, self::CHAT_A));
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SendDelayedProductNotification::class, function ($job) use ($accion) {
+            return $job->actionId === $accion->id && $job->delay instanceof \DateTimeInterface;
+        });
+        $this->assertStringContainsString('pospuesto 24 horas', (string) $this->fake->lastCall()['params']['text']);
+    }
+
+    public function test_recordatorio_de_otro_tenant_no_se_puede_operar(): void
+    {
+        $this->prepararTiposDeAccion();
+        $this->grupo('A', self::CHAT_A);
+        $grupoB = $this->grupo('B', self::CHAT_B);
+
+        $accionB = Action::withoutGlobalScope(TenantScope::class)->create([
+            'action_type_id' => 3,
+            'action_date' => now(),
+            'indoor_id' => $grupoB['indoor']->id,
+            'tenant_id' => $grupoB['tenant']->id,
+            'data' => ['product_application' => ['application_type' => 'flora', 'reminder_time' => '1d']],
+        ]);
+        $accionB->plants()->attach($grupoB['plant']->id);
+
+        $this->ruta($this->updateDeCallback('reminder:do:'.$accionB->id, self::CHAT_A));
+
+        // El bot responde alerta de "no se encontró"; no crea la acción en el tenant B.
+        $call = $this->fake->lastCall();
+        $this->assertSame('answerCallbackQuery', $call['endpoint']);
+        $this->assertStringContainsString('No se encontró', (string) $call['params']['text']);
+        $this->assertSame(1, Action::withoutGlobalScope(TenantScope::class)->where('tenant_id', $grupoB['tenant']->id)->count());
     }
 }

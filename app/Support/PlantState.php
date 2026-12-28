@@ -48,6 +48,53 @@ final class PlantState
     }
 
     /**
+     * Clave estable para filtrar por estado en callbacks: germinacion, plantula,
+     * vegetativa, floracion, cosecha, muerta u otro.
+     */
+    public static function key(?string $state): string
+    {
+        $label = self::resolve($state)[0];
+
+        return match ($label) {
+            'Germinación' => 'germinacion',
+            'Plántula' => 'plantula',
+            'Vegetativa' => 'vegetativa',
+            'Floración' => 'floracion',
+            'Cosecha' => 'cosecha',
+            'Muerta' => 'muerta',
+            default => 'otro',
+        };
+    }
+
+    /** @return array<string, string> Clave de filtro => etiqueta con emoji. */
+    public static function filterable(): array
+    {
+        return [
+            'germinacion' => '🌱 Germinación',
+            'plantula' => '🌿 Plántula',
+            'vegetativa' => '🌿 Vegetativa',
+            'floracion' => '🌸 Floración',
+            'cosecha' => '🌾 Cosecha',
+        ];
+    }
+
+    public static function labelForKey(string $key, bool $withEmoji = true): string
+    {
+        $labels = [
+            'germinacion' => ['Germinación', '🌱'],
+            'plantula' => ['Plántula', '🌿'],
+            'vegetativa' => ['Vegetativa', '🌿'],
+            'floracion' => ['Floración', '🌸'],
+            'cosecha' => ['Cosecha', '🌾'],
+            'muerta' => ['Muerta', '🥀'],
+        ];
+
+        [$label, $emoji] = $labels[$key] ?? ['Sin estado', '❔'];
+
+        return $withEmoji ? $emoji.' '.$label : $label;
+    }
+
+    /**
      * Resumen tipo "🌸 Floración 2 · 🌱 Germinación 1" a partir de una colección de plantas.
      *
      * @param  iterable<\App\Models\Plant>  $plants

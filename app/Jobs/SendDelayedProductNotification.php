@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\TelegramUserTenant;
 use App\Models\Action as ActionModel;
 use App\Support\ActionText;
+use App\Support\TelegramDate;
 use App\Support\TenantContext;
 use App\Notifications\ProductApplicationReminder;
 use Illuminate\Support\Facades\Log;
@@ -37,6 +38,19 @@ class SendDelayedProductNotification implements ShouldQueue
         // El worker no tiene sesión: el job fija su grupo para que las consultas con `TenantScope`
         // (el `Action::find` de abajo) queden acotadas a este tenant y no lean la acción de otro.
         TenantContext::use($this->tenantId);
+
+        if ($this->actionId) {
+            $original = ActionModel::find($this->actionId);
+            $reminderStatus = $original?->data['product_application']['reminder_status'] ?? null;
+            if (in_array($reminderStatus, ['done', 'dismissed'], true)) {
+                Log::info('SendDelayedProductNotification skipped - reminder already handled', [
+                    'action_id' => $this->actionId,
+                    'status' => $reminderStatus,
+                ]);
+
+                return;
+            }
+        }
 
         Log::info('SendDelayedProductNotification handle - Starting', [
             'tenantId' => $this->tenantId
@@ -89,7 +103,7 @@ class SendDelayedProductNotification implements ShouldQueue
 
                 $message = "🌱 <b>¡Es momento de aplicar!</b>\n\n";
                 $message .= 'Es momento de aplicar un producto de <b>'.e($typeLabel).'</b> sobre <b>'.$plantsLabel.'</b> en '.e($indoorName).".\n\n";
-                $message .= '⏰ <b>Recordatorio programado:</b> '.now()->format('d/m/Y H:i');
+                $message .= '⏰ <b>Recordatorio programado:</b> '.TelegramDate::now();
 
                 if (! empty($observations)) {
                     $message .= "\n\n📝 <b>Nota:</b> ".e($observations);

@@ -36,7 +36,7 @@ class TelegramActionFlowService
 
     public const PRUNING_OPTIONS = [
         'excess' => 'Excedente de hojas',
-        'dry' => 'Hojas amarillas o secas',
+        'dry' => 'Hojas amarillentas o secas',
         'apical' => 'Apical',
         'topping' => 'Topping',
         'scrog' => 'Scrog',
@@ -702,8 +702,10 @@ class TelegramActionFlowService
             $this->btn('❌ Cancelar', 'flow:cancel'),
         ]);
 
+        $indoor = Indoor::where('tenant_id', $session['tenant_id'])->find($session['indoor_id']);
+
         return [
-            'text' => "🪴 <b>Trasplante</b> — ".e(Indoor::find($session['indoor_id'])->name ?? 'Sin indoor')."\n"
+            'text' => "🪴 <b>Trasplante</b> — ".e($indoor->name ?? 'Sin indoor')."\n"
                 .'Maceta: <b>'.e($session['transplant_pot'] ?? '')."</b>\n\n¿Nueva capacidad?",
             'keyboard' => $keyboard,
         ];

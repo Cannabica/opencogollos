@@ -1475,17 +1475,77 @@ class ObservationFlowTest extends TestCase
         $this->assertSame([$grupo['plant']->id], $nueva->plants()->pluck('plants.id')->all());
         $this->assertStringContainsString('Aplicación registrada', (string) $this->fake->lastCall()['params']['text']);
 
-        // "Descartar" edita el mensaje y no crea nada
-        $this->ruta($this->updateDeCallback('reminder:dismiss:'.$accion->id, self::CHAT_A));
-        $this->assertStringContainsString('Recordatorio descartado', (string) $this->fake->lastCall()['params']['text']);
+        // Doble tap en "Registrar ahora" no duplica la aplicación
+        $accion->refresh();
+        $this->assertSame('done', $accion->data['product_application']['reminder_status'] ?? null);
+        $this->ruta($this->updateDeCallback('reminder:do:'.$accion->id, self::CHAT_A));
+        $lockCall = $this->fake->lastCall();
+        $this->assertSame('answerCallbackQuery', $lockCall['endpoint']);
+        $this->assertStringContainsString('ya quedó registrada', (string) $lockCall['params']['text']);
+        $this->assertSame(2, Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 3)->count());
 
-        // "Posponer" reencola el recordatorio para mañana
+        // Después de registrada, descartar tampoco cambia nada
+        $this->ruta($this->updateDeCallback('reminder:dismiss:'.$accion->id, self::CHAT_A));
+        $this->assertStringContainsString('ya quedó registrada', (string) $this->fake->lastCall()['params']['text']);
+        $this->assertSame('done', $accion->fresh()->data['product_application']['reminder_status'] ?? null);
+
+        // "Descartar" en otro recordatorio edita el mensaje y bloquea el registro posterior
+        $otra = Action::withoutGlobalScope(TenantScope::class)->create([
+            'action_type_id' => 3,
+            'action_date' => now(),
+            'indoor_id' => $grupo['indoor']->id,
+            'tenant_id' => $grupo['tenant']->id,
+            'data' => ['product_application' => ['application_type' => 'flora', 'reminder_time' => '1d']],
+        ]);
+        $otra->plants()->attach($grupo['plant']->id);
+        $this->ruta($this->updateDeCallback('reminder:dismiss:'.$otra->id, self::CHAT_A));
+        $this->assertStringContainsString('Recordatorio descartado', (string) $this->fake->lastCall()['params']['text']);
+        $this->assertSame('dismissed', $otra->fresh()->data['product_application']['reminder_status'] ?? null);
+        $this->ruta($this->updateDeCallback('reminder:do:'.$otra->id, self::CHAT_A));
+        $this->assertStringContainsString('ya fue descartado', (string) $this->fake->lastCall()['params']['text']);
+        $this->assertSame(3, Action::withoutGlobalScope(TenantScope::class)->where('action_type_id', 3)->count());
+
+        // "Posponer" reencola una sola vez el recordatorio para mañana
+        $tercera = Action::withoutGlobalScope(TenantScope::class)->create([
+            'action_type_id' => 3,
+            'action_date' => now(),
+            'indoor_id' => $grupo['indoor']->id,
+            'tenant_id' => $grupo['tenant']->id,
+            'data' => ['product_application' => ['application_type' => 'flora', 'reminder_time' => '1d']],
+        ]);
+        $tercera->plants()->attach($grupo['plant']->id);
         \Illuminate\Support\Facades\Queue::fake();
-        $this->ruta($this->updateDeCallback('reminder:snooze:'.$accion->id, self::CHAT_A));
-        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SendDelayedProductNotification::class, function ($job) use ($accion) {
-            return $job->actionId === $accion->id && $job->delay instanceof \DateTimeInterface;
+        $this->ruta($this->updateDeCallback('reminder:snooze:'.$tercera->id, self::CHAT_A));
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SendDelayedProductNotification::class, function ($job) use ($tercera) {
+            return $job->actionId === $tercera->id && $job->delay instanceof \DateTimeInterface;
         });
         $this->assertStringContainsString('pospuesto 24 horas', (string) $this->fake->lastCall()['params']['text']);
+        $this->ruta($this->updateDeCallback('reminder:snooze:'.$tercera->id, self::CHAT_A));
+        $this->assertStringContainsString('Ya pospuse', (string) $this->fake->lastCall()['params']['text']);
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SendDelayedProductNotification::class, 1);
+    }
+
+    public function test_recordatorio_no_se_reenvia_si_ya_fue_resuelto(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $accion = Action::withoutGlobalScope(TenantScope::class)->create([
+            'action_type_id' => 3,
+            'action_date' => now(),
+            'indoor_id' => $grupo['indoor']->id,
+            'tenant_id' => $grupo['tenant']->id,
+            'data' => ['product_application' => [
+                'application_type' => 'flora',
+                'reminder_time' => '1d',
+                'reminder_status' => 'dismissed',
+            ]],
+        ]);
+        $accion->plants()->attach($grupo['plant']->id);
+
+        (new \App\Jobs\SendDelayedProductNotification('flora', 1, $grupo['tenant']->id, $accion->id))->handle();
+
+        $this->assertNull($this->fake->lastCall());
     }
 
     public function test_recordatorio_de_otro_tenant_no_se_puede_operar(): void
@@ -1510,5 +1570,49 @@ class ObservationFlowTest extends TestCase
         $this->assertSame('answerCallbackQuery', $call['endpoint']);
         $this->assertStringContainsString('No se encontró', (string) $call['params']['text']);
         $this->assertSame(1, Action::withoutGlobalScope(TenantScope::class)->where('tenant_id', $grupoB['tenant']->id)->count());
+    }
+
+    public function test_recordatorio_no_opera_sobre_una_accion_que_no_es_aplicacion(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $riego = Action::withoutGlobalScope(TenantScope::class)->create([
+            'action_type_id' => 1,
+            'action_date' => now(),
+            'indoor_id' => $grupo['indoor']->id,
+            'tenant_id' => $grupo['tenant']->id,
+            'data' => ['irrigation' => ['irrigation_type' => 'liters', 'liters' => 1]],
+        ]);
+        $riego->plants()->attach($grupo['plant']->id);
+
+        $this->ruta($this->updateDeCallback('reminder:do:'.$riego->id, self::CHAT_A));
+
+        $call = $this->fake->lastCall();
+        $this->assertSame('answerCallbackQuery', $call['endpoint']);
+        $this->assertStringContainsString('no corresponde', (string) $call['params']['text']);
+        $this->assertSame(1, Action::withoutGlobalScope(TenantScope::class)->where('tenant_id', $grupo['tenant']->id)->count());
+    }
+
+    public function test_registro_riego_otro_valor_se_puede_abandonar_con_el_menu(): void
+    {
+        $this->prepararTiposDeAccion();
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $this->correrComando('registrar', $this->updateDeTexto('/registrar', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:type:1', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:indoor:'.$grupo['indoor']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:toggle:'.$grupo['plant']->id, self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:next', self::CHAT_A));
+        $this->ruta($this->updateDeCallback('flow:irr:other', self::CHAT_A));
+
+        // Si el usuario toca un botón del menú, se descarta el dato pendiente y navega normal.
+        $this->ruta($this->updateDeTexto('Mis plantas', self::CHAT_A));
+
+        $call = $this->fake->lastCall();
+        $this->assertSame('sendMessage', $call['endpoint']);
+        $this->assertStringContainsString('Mis plantas', (string) $call['params']['text']);
+        $this->assertNull(cache()->get(\App\Services\TelegramActionFlowService::CACHE_PREFIX.self::CHAT_A));
+        $this->assertSame(0, Action::withoutGlobalScope(TenantScope::class)->where('tenant_id', $grupo['tenant']->id)->count());
     }
 }

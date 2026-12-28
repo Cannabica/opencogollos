@@ -18,6 +18,7 @@ use App\Telegram\Presenters\PlantsListPresenter;
 use App\Support\PlantState;
 use Telegram\Bot\Commands\Command;
 use Telegram\Bot\Keyboard\Keyboard;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\TelegramLogger;
 use App\Telegram\Commands\ChecksTelegramExpiration;
@@ -1089,8 +1090,7 @@ class CallbackHandlerCommand extends Command
             'message_id' => $callbackQuery->message->message_id,
             'text' => $rendered['text'] ?? "🏠 Todavía no tenés indoors cargados.\nPodés crear tu primer indoor desde el panel web.",
             'parse_mode' => 'HTML',
-            'reply_markup' => $rendered['keyboard'] ?? null,
-        ]);
+        ] + ($rendered ? ['reply_markup' => $rendered['keyboard']] : []));
     }
 
     protected function handleIndoorDetail($callbackQuery, $data, $association)
@@ -1310,24 +1310,100 @@ class CallbackHandlerCommand extends Command
             return;
         }
 
+        if ((int) $action->action_type_id !== 3) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ Este recordatorio no corresponde a una aplicación de producto',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
         $dataOriginal = is_array($action->data) ? $action->data : [];
         $application = is_array($dataOriginal['product_application'] ?? null) ? $dataOriginal['product_application'] : [];
         $applicationType = (string) ($application['application_type'] ?? 'other');
+        $reminderStatus = (string) ($application['reminder_status'] ?? '');
+
+        if (in_array($reminderStatus, ['done', 'dismissed'], true)) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => $reminderStatus === 'done'
+                    ? '✅ Esta aplicación ya quedó registrada desde el recordatorio'
+                    : '❌ Este recordatorio ya fue descartado',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
 
         if ($operation === 'do') {
-            $newAction = Action::withoutGlobalScopes()->create([
-                'action_type_id' => 3,
-                'action_date' => now(),
-                'indoor_id' => $action->indoor_id,
-                'tenant_id' => $association->tenant_id,
-                'data' => ['product_application' => [
-                    'application_type' => $applicationType,
-                    'reminder_time' => 'none',
-                    'observation' => (string) ($application['observation'] ?? ''),
-                    'comments' => '',
-                ]],
-            ]);
-            $newAction->plants()->attach($action->plants->pluck('id')->all());
+            $lockKey = 'reminder_do_'.$association->tenant_id.'_'.$action->id;
+            if (! cache()->add($lockKey, 1, now()->addSeconds(10))) {
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => '⏳ Ya estoy registrando esta aplicación',
+                ]);
+
+                return;
+            }
+
+            try {
+                $newAction = DB::transaction(function () use ($action, $association, $applicationType, $application) {
+                    $newAction = Action::withoutGlobalScopes()->create([
+                        'action_type_id' => 3,
+                        'action_date' => now(),
+                        'indoor_id' => $action->indoor_id,
+                        'tenant_id' => $association->tenant_id,
+                        'data' => ['product_application' => [
+                            'application_type' => $applicationType,
+                            'reminder_time' => 'none',
+                            'observation' => (string) ($application['observation'] ?? ''),
+                            'comments' => '',
+                        ]],
+                    ]);
+
+                    $newAction->plants()->attach($action->plants->pluck('id')->all());
+
+                    $actionClass = $action->action_type?->action_class;
+                    if ($actionClass && class_exists($actionClass)) {
+                        $instance = new $actionClass;
+                        foreach ($action->plants as $plant) {
+                            $instance->trigger($plant, (array) $newAction->data);
+                        }
+                    }
+
+                    // Marcar el recordatorio original como resuelto: un toque repetido o
+                    // un botón viejo en otro dispositivo no vuelven a registrar la aplicación.
+                    $original = Action::withoutGlobalScopes()->find($action->id);
+                    if ($original) {
+                        $originalData = is_array($original->data) ? $original->data : [];
+                        $originalData['product_application'] = array_merge(
+                            is_array($originalData['product_application'] ?? null) ? $originalData['product_application'] : [],
+                            ['reminder_status' => 'done']
+                        );
+                        $original->data = $originalData;
+                        $original->save();
+                    }
+
+                    return $newAction;
+                });
+            } catch (\Throwable $e) {
+                cache()->forget($lockKey);
+                Log::error('Error registrando aplicación desde recordatorio', [
+                    'action_id' => $action->id,
+                    'tenant_id' => $association->tenant_id,
+                    'error' => $e->getMessage(),
+                ]);
+
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => '❌ No pude registrar la aplicación. Probá de nuevo.',
+                    'show_alert' => true,
+                ]);
+
+                return;
+            }
 
             $this->telegram->answerCallbackQuery([
                 'callback_query_id' => $callbackQuery->id,
@@ -1361,6 +1437,16 @@ class CallbackHandlerCommand extends Command
         }
 
         if ($operation === 'snooze') {
+            $snoozeLockKey = 'reminder_snooze_'.$association->tenant_id.'_'.$action->id;
+            if (! cache()->add($snoozeLockKey, 1, now()->addSeconds(10))) {
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => '⏳ Ya pospuse este recordatorio',
+                ]);
+
+                return;
+            }
+
             dispatch(new SendDelayedProductNotification(
                 $applicationType,
                 max(1, $action->plants->count()),
@@ -1384,6 +1470,17 @@ class CallbackHandlerCommand extends Command
         }
 
         if ($operation === 'dismiss') {
+            $original = Action::withoutGlobalScopes()->find($action->id);
+            if ($original) {
+                $originalData = is_array($original->data) ? $original->data : [];
+                $originalData['product_application'] = array_merge(
+                    is_array($originalData['product_application'] ?? null) ? $originalData['product_application'] : [],
+                    ['reminder_status' => 'dismissed']
+                );
+                $original->data = $originalData;
+                $original->save();
+            }
+
             $this->telegram->answerCallbackQuery([
                 'callback_query_id' => $callbackQuery->id,
                 'text' => '❌ Recordatorio descartado',

@@ -81,10 +81,23 @@ class UpdateRouter
             $flowStep = is_array($flowState) ? ($flowState['step'] ?? null) : null;
             $isWaitingActionText = in_array($flowStep, ['awaiting_irrigation_amount', 'awaiting_application_note'], true);
 
-            if ($isWaitingActionText && (! $isCommand || in_array($command, ['skip', 'cancelar'], true))) {
-                Telegram::triggerCommand('actioninput', $update);
+            if ($isWaitingActionText) {
+                if (! $isCommand) {
+                    // Un botón del menú cancela el flujo pendiente en vez de caer como "cantidad inválida".
+                    if (Menu::commandFor($text) === null) {
+                        Telegram::triggerCommand('actioninput', $update);
 
-                return;
+                        return;
+                    }
+                    cache()->forget(TelegramActionFlowService::CACHE_PREFIX.$userId);
+                } elseif (in_array($command, ['skip', 'cancelar'], true)) {
+                    Telegram::triggerCommand('actioninput', $update);
+
+                    return;
+                } else {
+                    // Otro comando (/help, /start, /registrar...) descarta el dato pendiente.
+                    cache()->forget(TelegramActionFlowService::CACHE_PREFIX.$userId);
+                }
             }
         }
 

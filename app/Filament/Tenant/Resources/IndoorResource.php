@@ -31,6 +31,9 @@ class IndoorResource extends Resource
     protected static ?int $navigationSort = 4;
     protected static ?string $navigationGroup = 'Plantas';
 
+    /** Los títulos salen tal cual la etiqueta ("Lugares de cultivo"), sin Title Case. */
+    protected static bool $hasTitleCaseModelLabel = false;
+
 
     public static function getPluralLabel(): string
     {
@@ -67,6 +70,7 @@ class IndoorResource extends Resource
                 Select::make('sun_exposure')
                     ->label(__('Exposición solar'))
                     ->options(Indoor::SUN_EXPOSURES)
+                    ->hint(__('Cuánto sol directo recibe el lugar'))
                     ->visible(fn (Forms\Get $get): bool => $get('type') !== null && $get('type') !== 'indoor'),
 
                 Select::make('crop_plan_id')
@@ -193,6 +197,7 @@ class IndoorResource extends Resource
 
                 Section::make(__('Automatic irrigation equipment'))
                     ->description('')
+                    ->visible(fn (Forms\Get $get): bool => ($get('type') ?? 'indoor') === 'indoor')
                     ->schema([
                         TextInput::make('peak_quantity')
                             ->label(__('Peak Quantity'))
@@ -261,8 +266,7 @@ class IndoorResource extends Resource
                                     ->formatStateUsing(fn ($state, ?Indoor $record): string => $record?->typeLabel() ?? __('Interior'))
                                     ->badge()
                                     ->color(fn (?Indoor $record): string => match ($record?->type) {
-                                        'balcony' => 'warning',
-                                        'terrace' => 'info',
+                                        'balcony', 'terrace' => 'info',
                                         'outdoor' => 'success',
                                         default => 'gray',
                                     })
@@ -278,7 +282,7 @@ class IndoorResource extends Resource
                                 TextColumn::make('postal_code')
                                     ->label(__('Código postal'))
                                     ->icon('heroicon-o-envelope')
-                                    ->state(fn (?Indoor $record): string => $record?->postal_code ?? '—')
+                                    ->state(fn (?Indoor $record): string => $record?->postal_code ? 'CP '.$record->postal_code : '—')
                                     ->visible(fn (?Indoor $record): bool => $record?->isOutdoor() ?? false)
                                     ->alignCenter(),
                             ])
@@ -385,6 +389,8 @@ class IndoorResource extends Resource
 
                                     return "Dimensiones: {$record->large}×{$record->width}×{$record->height}";
                                 })
+                                ->visible(fn (?Indoor $record): bool => $record !== null
+                                    && ($record->large !== null || $record->width !== null || $record->height !== null))
                                 ->extraAttributes(['class' => 'indoor-info-section']),
 
                                 TextColumn::make('monitoring_systems')

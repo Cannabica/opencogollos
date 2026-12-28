@@ -162,7 +162,20 @@
     "Tipo de espacio":"Tipo de espacio",
     "Código postal":"Código postal",
     "Se usa para el clima de la zona":"Se usa para el clima de la zona",
+    "Cuánto sol directo recibe el lugar":"Cuánto sol directo recibe el lugar",
     "Exposición solar":"Exposición solar",
-    "Sin medidas cargadas":"Sin medidas cargadas"
+    "Sin medidas cargadas":"Sin medidas cargadas",
+
+    "Lighting System":"Iluminación",
+    "Ventilation System":"Ventilación",
+    "Control Systems":"Control",
+    "Technical Specifications":"Medidas",
+    "Plants in Indoor":"Plantas",
+    "Active Plan":"Plan de cultivo",
+    "No lighting system installed":"Sin iluminación cargada",
+    "No ventilation system installed":"Sin ventilación cargada",
+    "No control systems installed":"Sin equipamiento de control",
+    "Fans: :fans":"Ventiladores: :fans",
+    "Add Indoor":"Agregar lugar de cultivo"
 
 }

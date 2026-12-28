@@ -81,14 +81,14 @@ class ObservationFlowTest extends TestCase
         parent::tearDown();
     }
 
-    private function grupo(string $nombre, int $chatId): array
+    private function grupo(string $nombre, int $chatId, array $indoorAttrs = []): array
     {
         $tenant = Tenant::factory()->create(['name' => 'GRUPO-'.$nombre, 'active' => true]);
 
-        $indoor = Indoor::create([
+        $indoor = Indoor::create(array_merge([
             'name' => 'INDOOR-'.$nombre, 'large' => 2, 'width' => 2, 'height' => 2,
             'tenant_id' => $tenant->id, 'fans' => ['f1'], 'lamps' => ['l1'],
-        ]);
+        ], $indoorAttrs));
 
         $seed = Seed::create([
             'name' => 'SEMILLA-'.$nombre, 'tenant_id' => $tenant->id, 'seed_type' => 'auto',
@@ -1167,6 +1167,100 @@ class ObservationFlowTest extends TestCase
 
         $this->ruta($this->updateDeCallback('indoor_list', self::CHAT_A));
         $this->assertStringContainsString('Mis indoors', (string) $this->fake->lastCall()['params']['text']);
+    }
+
+    // ------------------------------------------------------------------
+    // Espacios al aire libre (balcón / terraza / exterior)
+    // ------------------------------------------------------------------
+
+    public function test_un_espacio_al_aire_libre_ofrece_etiquetas_climaticas_en_el_prompt(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A, [
+            'type' => 'balcony',
+            'postal_code' => '1425',
+            'sun_exposure' => 'full_sun',
+        ]);
+
+        $this->llegarAPedirDescripcion($grupo, self::CHAT_A);
+
+        $prompt = json_encode($this->fake->lastCall()['params'], JSON_UNESCAPED_UNICODE);
+
+        $this->assertStringContainsString('climate_tag:Tormenta', $prompt);
+        $this->assertStringContainsString('climate_tag:Granizo', $prompt);
+        $this->assertStringContainsString('climate_tag:Vientos Fuertes', $prompt);
+        $this->assertStringContainsString('climate_tag:Ola de Calor', $prompt);
+        // Los botones de siempre siguen estando.
+        $this->assertStringContainsString('confirm_observation_skip', $prompt);
+        $this->assertStringContainsString('cancel_observation', $prompt);
+    }
+
+    public function test_un_espacio_indoor_no_ofrece_etiquetas_climaticas(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A);
+
+        $this->llegarAPedirDescripcion($grupo, self::CHAT_A);
+
+        $prompt = json_encode($this->fake->lastCall()['params'], JSON_UNESCAPED_UNICODE);
+
+        $this->assertStringNotContainsString('climate_tag:', $prompt);
+    }
+
+    public function test_una_etiqueta_climatica_crea_la_observacion_con_el_tag_como_descripcion(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A, [
+            'type' => 'terrace',
+            'postal_code' => '2000',
+        ]);
+
+        $this->llegarAPedirDescripcion($grupo, self::CHAT_A);
+
+        $this->ruta($this->updateDeCallback('climate_tag:Granizo', self::CHAT_A));
+
+        $this->assertSame(1, $this->accionesDeObservacion($grupo['tenant']->id));
+
+        $accion = Action::withoutGlobalScope(TenantScope::class)
+            ->where('action_type_id', $this->observacion->id)
+            ->firstOrFail();
+
+        $this->assertSame('Granizo', $accion->data['observation']['comments'] ?? null);
+        $this->assertSame($grupo['indoor']->id, $accion->indoor_id);
+        $this->assertNull(cache()->get(TelegramObservationService::CACHE_PREFIX.self::CHAT_A));
+        $this->assertStringContainsString('Observación con foto creada', $this->respuestas());
+    }
+
+    public function test_una_etiqueta_climatica_inventada_no_crea_observacion(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A, [
+            'type' => 'outdoor',
+            'postal_code' => '1425',
+        ]);
+
+        $this->llegarAPedirDescripcion($grupo, self::CHAT_A);
+
+        $this->ruta($this->updateDeCallback('climate_tag:Inventada', self::CHAT_A));
+
+        $this->assertSame(0, $this->accionesDeObservacion($grupo['tenant']->id));
+        $this->assertSame('ask_description', cache()->get(TelegramObservationService::CACHE_PREFIX.self::CHAT_A)['step'] ?? null);
+        $this->assertStringContainsString('Etiqueta desconocida', $this->respuestas());
+    }
+
+    public function test_el_detalle_de_un_espacio_al_aire_libre_muestra_exposicion_y_codigo_postal(): void
+    {
+        $grupo = $this->grupo('A', self::CHAT_A, [
+            'type' => 'balcony',
+            'postal_code' => '1425',
+            'sun_exposure' => 'full_sun',
+        ]);
+
+        $this->ruta($this->updateDeCallback('indoor_detail:'.$grupo['indoor']->id, self::CHAT_A));
+
+        $texto = (string) $this->fake->lastCall()['params']['text'];
+
+        $this->assertStringContainsString('Balcón', $texto);
+        $this->assertStringContainsString('Pleno sol', $texto);
+        $this->assertStringContainsString('1425', $texto);
+        $this->assertStringNotContainsString('Higrómetro', $texto);
+        $this->assertStringNotContainsString('Programación:', $texto);
     }
 
     public function test_start_sin_asociacion_muestra_onboarding_con_botones_y_no_requiere_auth(): void

@@ -22,6 +22,9 @@ use Filament\Forms\Components\Section;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\Section as InfoSection;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Infolist;
 
 class IndoorResource extends Resource
 {
@@ -31,14 +34,17 @@ class IndoorResource extends Resource
     protected static ?int $navigationSort = 4;
     protected static ?string $navigationGroup = 'Plantas';
 
+    /** Los títulos salen tal cual la etiqueta ("Lugares de cultivo"), sin Title Case. */
+    protected static bool $hasTitleCaseModelLabel = false;
+
 
     public static function getPluralLabel(): string
     {
-        return __('Indoors');
+        return __('Lugares de cultivo');
     }
     public static function getLabel(): string
     {
-        return __('Indoor');
+        return __('Lugar de cultivo');
     }
 
     public static function form(Form $form): Form
@@ -48,6 +54,27 @@ class IndoorResource extends Resource
                 TextInput::make('name')
                     ->label(__('Name'))
                     ->required(),
+
+                Select::make('type')
+                    ->label(__('Tipo de espacio'))
+                    ->options(Indoor::TYPES)
+                    ->default('indoor')
+                    ->required()
+                    ->live(),
+
+                TextInput::make('postal_code')
+                    ->label(__('Código postal'))
+                    ->placeholder('Ej: 1425')
+                    ->hint(__('Se usa para el clima de la zona'))
+                    ->maxLength(12)
+                    ->visible(fn (Forms\Get $get): bool => $get('type') !== null && $get('type') !== 'indoor')
+                    ->required(fn (Forms\Get $get): bool => $get('type') !== null && $get('type') !== 'indoor'),
+
+                Select::make('sun_exposure')
+                    ->label(__('Exposición solar'))
+                    ->options(Indoor::SUN_EXPOSURES)
+                    ->hint(__('Cuánto sol directo recibe el lugar'))
+                    ->visible(fn (Forms\Get $get): bool => $get('type') !== null && $get('type') !== 'indoor'),
 
                 Select::make('crop_plan_id')
                     ->label(__('Crop Plan'))
@@ -63,6 +90,7 @@ class IndoorResource extends Resource
                     ->searchable()
                     ->createOptionForm([
                         TextInput::make('name')
+                            ->label(__('Name'))
                             ->required(),
                     ])
                     ->required(),
@@ -75,19 +103,19 @@ class IndoorResource extends Resource
                             ->label(__('Large'))
                             ->suffix('cm')
                             ->numeric()
-                            ->required(),
+                            ->required(fn (Forms\Get $get): bool => ($get('type') ?? 'indoor') === 'indoor'),
 
                         TextInput::make('width')
                             ->label(__('Width'))
                             ->numeric()
                             ->suffix('cm')
-                            ->required(),
+                            ->required(fn (Forms\Get $get): bool => ($get('type') ?? 'indoor') === 'indoor'),
 
                         TextInput::make('height')
                             ->label(__('Height'))
                             ->numeric()
                             ->suffix('cm')
-                            ->required(),
+                            ->required(fn (Forms\Get $get): bool => ($get('type') ?? 'indoor') === 'indoor'),
 
                     ])
                     ->columns(3),
@@ -97,6 +125,7 @@ class IndoorResource extends Resource
 
                 Section::make(__('light_and_ventilation'))
                     ->description(__('light_and_ventilation_description'))
+                    ->visible(fn (Forms\Get $get): bool => ($get('type') ?? 'indoor') === 'indoor')
                     ->columns([
                         'sm' => 2,
                         'xl' => 4,
@@ -156,6 +185,7 @@ class IndoorResource extends Resource
 
                 Section::make(__('Additional equipment'))
                     ->description('')
+                    ->visible(fn (Forms\Get $get): bool => ($get('type') ?? 'indoor') === 'indoor')
                     ->schema([
 
                         Checkbox::make('hygometer')
@@ -171,6 +201,7 @@ class IndoorResource extends Resource
 
                 Section::make(__('Automatic irrigation equipment'))
                     ->description('')
+                    ->visible(fn (Forms\Get $get): bool => ($get('type') ?? 'indoor') === 'indoor')
                     ->schema([
                         TextInput::make('peak_quantity')
                             ->label(__('Peak Quantity'))
@@ -202,6 +233,82 @@ class IndoorResource extends Resource
 
             ]);
     }
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist
+            ->schema([
+                InfoSection::make(__('Resumen'))
+                    ->columns(['default' => 1, 'sm' => 2, 'xl' => 4])
+                    ->schema([
+                        TextEntry::make('name')
+                            ->label(__('Name'))
+                            ->weight('bold')
+                            ->size(TextEntry\TextEntrySize::Large)
+                            ->columnSpanFull(),
+
+                        TextEntry::make('type')
+                            ->label(__('Tipo de espacio'))
+                            ->badge()
+                            ->formatStateUsing(fn (?Indoor $record): string => $record?->typeLabel() ?? __('Interior'))
+                            ->color(fn (?Indoor $record): string => self::colorTipo($record?->type)),
+
+                        TextEntry::make('sun_exposure')
+                            ->label(__('Exposición solar'))
+                            ->icon('heroicon-o-sun')
+                            ->state(fn (?Indoor $record): string => $record?->sunExposureLabel() ?? '—')
+                            ->visible(fn (?Indoor $record): bool => $record?->isOutdoor() ?? false),
+
+                        TextEntry::make('postal_code')
+                            ->label(__('Código postal'))
+                            ->icon('heroicon-o-map-pin')
+                            ->state(fn (?Indoor $record): string => $record?->postal_code ? 'CP '.$record->postal_code : '—')
+                            ->visible(fn (?Indoor $record): bool => $record?->isOutdoor() ?? false),
+
+                        TextEntry::make('cropPlan.name')
+                            ->label(__('Active Plan'))
+                            ->badge()
+                            ->color('primary')
+                            ->default(__('Sin plan de cultivo')),
+
+                        TextEntry::make('plants_count')
+                            ->label(__('Plants in Indoor'))
+                            ->icon('heroicon-o-archive-box-arrow-down')
+                            ->state(fn (?Indoor $record): string => self::textoPlantas($record?->plants()->count())),
+
+                        TextEntry::make('specifications')
+                            ->label(__('Technical Specifications'))
+                            ->icon('heroicon-o-cube')
+                            ->state(fn (?Indoor $record): string => self::textoMedidas($record))
+                            ->visible(fn (?Indoor $record): bool => self::tieneMedidas($record)),
+                    ]),
+
+                InfoSection::make(__('Equipamiento'))
+                    ->visible(fn (?Indoor $record): bool => ! ($record?->isOutdoor() ?? false))
+                    ->columns(['default' => 1, 'sm' => 2])
+                    ->schema([
+                        TextEntry::make('lighting_system')
+                            ->label(__('Lighting System'))
+                            ->icon('heroicon-o-sun')
+                            ->state(fn (?Indoor $record): string => self::textoIluminacion($record)),
+
+                        TextEntry::make('ventilation_system')
+                            ->label(__('Ventilation System'))
+                            ->icon('heroicon-o-arrow-path')
+                            ->state(fn (?Indoor $record): string => self::textoVentilacion($record)),
+
+                        TextEntry::make('monitoring_systems')
+                            ->label(__('Control Systems'))
+                            ->icon('heroicon-o-chart-bar-square')
+                            ->state(fn (?Indoor $record): string => self::textoMonitoreo($record)),
+
+                        TextEntry::make('irrigation')
+                            ->label(__('Riego automático'))
+                            ->icon('heroicon-o-beaker')
+                            ->state(fn (?Indoor $record): string => self::textoRiego($record)),
+                    ]),
+            ]);
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -231,6 +338,36 @@ class IndoorResource extends Resource
                             ->alignCenter()
                             ->extraAttributes(['class' => 'py-3 text-primary-600']),
 
+                        Tables\Columns\Layout\Grid::make(['default' => 1, 'sm' => 2])
+                            ->schema([
+                                TextColumn::make('type')
+                                    ->label(__('Tipo de espacio'))
+                                    ->icon('heroicon-o-map-pin')
+                                    ->formatStateUsing(fn ($state, ?Indoor $record): string => $record?->typeLabel() ?? __('Interior'))
+                                    ->badge()
+                                    ->color(fn (?Indoor $record): string => match ($record?->type) {
+                                        'balcony', 'terrace' => 'info',
+                                        'outdoor' => 'success',
+                                        default => 'gray',
+                                    })
+                                    ->alignCenter(),
+
+                                TextColumn::make('sun_exposure')
+                                    ->label(__('Exposición solar'))
+                                    ->icon('heroicon-o-sun')
+                                    ->state(fn (?Indoor $record): string => $record?->sunExposureLabel() ?? '—')
+                                    ->visible(fn (?Indoor $record): bool => $record?->isOutdoor() ?? false)
+                                    ->alignCenter(),
+
+                                TextColumn::make('postal_code')
+                                    ->label(__('Código postal'))
+                                    ->icon('heroicon-o-envelope')
+                                    ->state(fn (?Indoor $record): string => $record?->postal_code ? 'CP '.$record->postal_code : '—')
+                                    ->visible(fn (?Indoor $record): bool => $record?->isOutdoor() ?? false)
+                                    ->alignCenter(),
+                            ])
+                            ->extraAttributes(['class' => 'gap-3 py-2']),
+
                         // Estadísticas principales
                         Tables\Columns\Layout\Grid::make(['default' => 1,'sm' => 2, 'md' => 2])
                             ->schema([
@@ -238,6 +375,7 @@ class IndoorResource extends Resource
                                     ->label(__('Plants in Indoor'))
                                     ->icon('heroicon-o-archive-box-arrow-down')
                                     ->counts('plants')
+                                    ->formatStateUsing(fn ($state): string => self::textoPlantas($state === null ? null : (int) $state))
                                     ->badge()
                                     ->color('success')
                                     ->size(TextColumn\TextColumnSize::Large)
@@ -264,18 +402,8 @@ class IndoorResource extends Resource
                                 TextColumn::make('lighting_system')
                                     ->label(__('Lighting System'))
                                     ->icon('heroicon-o-sun')
-                                    ->state(function ($record): string {
-                                        if (empty($record->lamps)) {
-                                            return __('No lighting system installed');
-                                        }
-
-                                        $lamps = collect($record->lamps)->map(function ($lamp) {
-                                            $specs = "{$lamp['power']}W {$lamp['technology']}";
-                                            return $specs;
-                                        });
-
-                                        return $lamps->join(", ");
-                                    })
+                                    ->state(fn (?Indoor $record): string => self::textoIluminacion($record))
+                                    ->visible(fn (?Indoor $record): bool => ! ($record?->isOutdoor() ?? false))
                                     ->listWithLineBreaks()
                                     ->extraAttributes(['class' => 'indoor-info-section']),
 
@@ -283,23 +411,8 @@ class IndoorResource extends Resource
                                 TextColumn::make('ventilation_system')
                                     ->label(__('Ventilation System'))
                                     ->icon('heroicon-o-arrow-path')
-                                    ->state(function ($record): string {
-                                        if (empty($record->fans)) {
-                                            return __('No ventilation system installed');
-                                        }
-
-                                        // Agrupar ventiladores por tamaño
-                                        $groupedFans = collect($record->fans)
-                                            ->groupBy('inches')
-                                            ->map(function ($fans, $inches) {
-                                            $count = count($fans);
-                                            return "{$inches}\"";
-                                        })
-                                            ->values()
-                                            ->join(", ");
-
-                                        return __('Fans: :fans', ['fans' => $groupedFans]);
-                                    })
+                                    ->state(fn (?Indoor $record): string => self::textoVentilacion($record))
+                                    ->visible(fn (?Indoor $record): bool => ! ($record?->isOutdoor() ?? false))
                                     ->listWithLineBreaks()
                                     ->extraAttributes(['class' => 'indoor-info-section']),
                             ])
@@ -311,25 +424,15 @@ class IndoorResource extends Resource
                                 TextColumn::make('specifications')
                                 ->label(__('Technical Specifications'))
                                 ->icon('heroicon-o-cube')
-                                ->state(function ($record): string {
-                                    return "Dimensiones: {$record->large}×{$record->width}×{$record->height}";
-                                })
+                                ->state(fn (?Indoor $record): string => self::textoMedidas($record))
+                                ->visible(fn (?Indoor $record): bool => self::tieneMedidas($record))
                                 ->extraAttributes(['class' => 'indoor-info-section']),
 
                                 TextColumn::make('monitoring_systems')
                                     ->label(__('Control Systems'))
                                     ->icon('heroicon-o-chart-bar-square')
-                                    ->state(function ($record): string {
-                                        $systems = [];
-                                        if ($record->hygometer)
-                                            $systems[] = "Higrometro";
-                                        if ($record->humidifier)
-                                            $systems[] = "Humidificador";
-
-                                        return empty($systems)
-                                            ? __('No control systems installed')
-                                            : implode(", ", $systems);
-                                    })
+                                    ->state(fn (?Indoor $record): string => self::textoMonitoreo($record))
+                                    ->visible(fn (?Indoor $record): bool => ! ($record?->isOutdoor() ?? false))
                                     ->listWithLineBreaks()
                                     ->extraAttributes(['class' => 'indoor-info-section']),
 
@@ -374,5 +477,103 @@ class IndoorResource extends Resource
             'edit' => Pages\EditIndoor::route('/{record}/edit'),
             'view' => Pages\ViewIndoor::route('/{record}'),
         ];
+    }
+
+    /** Color del badge según el tipo de lugar (celeste para balcón/terraza, verde para exterior). */
+    private static function colorTipo(?string $tipo): string
+    {
+        return match ($tipo) {
+            'balcony', 'terrace' => 'info',
+            'outdoor' => 'success',
+            default => 'gray',
+        };
+    }
+
+    private static function textoPlantas(?int $cantidad): string
+    {
+        $cantidad ??= 0;
+
+        return $cantidad === 1 ? '1 planta' : "{$cantidad} plantas";
+    }
+
+    private static function tieneMedidas(?Indoor $record): bool
+    {
+        return $record !== null
+            && ($record->large !== null || $record->width !== null || $record->height !== null);
+    }
+
+    private static function textoMedidas(?Indoor $record): string
+    {
+        if (! self::tieneMedidas($record)) {
+            return '—';
+        }
+
+        $valores = array_filter(
+            [$record->large, $record->width, $record->height],
+            fn ($valor): bool => $valor !== null
+        );
+
+        $valores = array_map(
+            fn ($valor): string => rtrim(rtrim(number_format((float) $valor, 2, '.', ''), '0'), '.'),
+            $valores
+        );
+
+        return implode(' × ', $valores).' cm';
+    }
+
+    private static function textoIluminacion(?Indoor $record): string
+    {
+        if ($record === null || empty($record->lamps)) {
+            return __('No lighting system installed');
+        }
+
+        return collect($record->lamps)
+            ->map(fn ($lamp): string => "{$lamp['power']}W ".strtoupper((string) $lamp['technology']))
+            ->join(', ');
+    }
+
+    private static function textoVentilacion(?Indoor $record): string
+    {
+        if ($record === null || empty($record->fans)) {
+            return __('No ventilation system installed');
+        }
+
+        $porTamano = collect($record->fans)
+            ->groupBy('inches')
+            ->map(fn ($fans, $inches): string => count($fans)." × {$inches}\"")
+            ->values()
+            ->join(', ');
+
+        return __('Fans: :fans', ['fans' => $porTamano]);
+    }
+
+    private static function textoMonitoreo(?Indoor $record): string
+    {
+        $sistemas = [];
+        if ($record?->hygometer) {
+            $sistemas[] = __('Higrómetro');
+        }
+        if ($record?->humidifier) {
+            $sistemas[] = __('Humidificador');
+        }
+
+        return empty($sistemas)
+            ? __('No control systems installed')
+            : implode(', ', $sistemas);
+    }
+
+    private static function textoRiego(?Indoor $record): string
+    {
+        if ($record === null || empty($record->times_a_day)) {
+            return __('Sin riego automático programado');
+        }
+
+        $partes = [];
+        if (! empty($record->peak_quantity)) {
+            $partes[] = __(':cantidad picos por planta', ['cantidad' => $record->peak_quantity]);
+        }
+        $partes[] = __(':cantidad veces al día', ['cantidad' => $record->times_a_day]);
+
+        return implode(' · ', $partes);
     }
 }

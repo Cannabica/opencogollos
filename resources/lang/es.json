@@ -153,8 +153,39 @@
     "Power":"Potencia",
     "indoor_name":"Indoor: ",
     "Lamp info tooltip":"Potencia y tipo de lámpara",
-    "subheading_list_indoors":"Gestioná tus lugares de cultivo indoor, incluyendo dimensiones, iluminación y ventilación",
+    "subheading_list_indoors":"Gestioná tus lugares de cultivo: carpa o habitación, balcón, terraza o exterior",
+    "Lugar de cultivo":"Lugar de cultivo",
+    "Lugares de cultivo":"Lugares de cultivo",
     "carpa_cultivo":"Carpa de cultivo",
-    "subheading_analitycs":"Obtené gráficos y estadísticas de tus plantas y acciones"
+    "subheading_analitycs":"Obtené gráficos y estadísticas de tus plantas y acciones",
+
+    "Tipo de espacio":"Tipo de espacio",
+    "Código postal":"Código postal",
+    "Se usa para el clima de la zona":"Se usa para el clima de la zona",
+    "Cuánto sol directo recibe el lugar":"Cuánto sol directo recibe el lugar",
+    "Exposición solar":"Exposición solar",
+    "Sin medidas cargadas":"Sin medidas cargadas",
+
+    "Lighting System":"Iluminación",
+    "Ventilation System":"Ventilación",
+    "Control Systems":"Control",
+    "Technical Specifications":"Medidas",
+    "Plants in Indoor":"Plantas",
+    "Active Plan":"Plan de cultivo",
+    "No lighting system installed":"Sin iluminación cargada",
+    "No ventilation system installed":"Sin ventilación cargada",
+    "No control systems installed":"Sin equipamiento de control",
+    "Fans: :fans":"Ventiladores: :fans",
+    "Add Indoor":"Agregar lugar de cultivo",
+
+    "Resumen":"Resumen",
+    "Equipamiento":"Equipamiento",
+    "Sin plan de cultivo":"Sin plan de cultivo",
+    "Higrómetro":"Higrómetro",
+    "Humidificador":"Humidificador",
+    "Riego automático":"Riego automático",
+    "Sin riego automático programado":"Sin riego automático programado",
+    ":cantidad picos por planta":":cantidad picos por planta",
+    ":cantidad veces al día":":cantidad veces al día"
 
 }

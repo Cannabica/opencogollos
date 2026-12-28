@@ -137,6 +137,10 @@ class CallbackHandlerCommand extends Command
                         $this->handleObservationSkip($callbackQuery, $existingAssociation);
                         break;
 
+                    case strpos($data, 'climate_tag:') === 0:
+                        $this->handleClimateTag($callbackQuery, $data, $existingAssociation);
+                        break;
+
                     case $data === 'cancel_observation':
                         $this->handleCancelObservation($callbackQuery);
                         break;
@@ -371,6 +375,46 @@ class CallbackHandlerCommand extends Command
         ]);
     }
 
+    protected function handleClimateTag($callbackQuery, $data, $association)
+    {
+        $tag = trim(explode(':', (string) $data, 2)[1] ?? '');
+
+        if (! array_key_exists($tag, Indoor::CLIMATE_TAGS)) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '⚠️ Etiqueta desconocida',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $service = app(\App\Services\TelegramObservationService::class);
+        $result = $service->createFromCache((int) $callbackQuery->from->id, (int) $association->tenant_id, $tag);
+
+        if (! $result['ok']) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '⚠️ La observación ya no está disponible. Mandá la foto nuevamente.',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '✅ Registrado: '.$tag,
+        ]);
+
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $service->successMessage($result, $tag),
+            'parse_mode' => 'HTML',
+        ]);
+    }
+
     protected function handleObservationSkip($callbackQuery, $association)
     {
         $service = app(\App\Services\TelegramObservationService::class);
@@ -562,7 +606,7 @@ class CallbackHandlerCommand extends Command
             'text' => '✅ Plantas seleccionadas'
         ]);
 
-        $this->sendAskDescriptionPrompt($callbackQuery, $plantName);
+        $this->sendAskDescriptionPrompt($callbackQuery, $plantName, $association);
 
         Log::info('Plants selected for observation', [
             'user_id' => $callbackQuery->from->id,
@@ -736,7 +780,7 @@ class CallbackHandlerCommand extends Command
         return ['text' => $text, 'keyboard' => $keyboard, 'page' => $page, 'pages' => $pages];
     }
 
-    private function sendAskDescriptionPrompt($callbackQuery, string $plantName): void
+    private function sendAskDescriptionPrompt($callbackQuery, string $plantName, $association = null): void
     {
         $messageText = "🌿 <b>Plantas seleccionadas:</b> ".$plantName."\n\n";
         $messageText .= "📝 <b>¿Le agregás una descripción?</b>\n";
@@ -744,6 +788,31 @@ class CallbackHandlerCommand extends Command
         $messageText .= "Para descartar, enviá /cancelar.";
 
         $keyboard = Keyboard::make()->inline();
+
+        // En un espacio al aire libre, el clima es parte de la observación: se ofrece como botones
+        // (un toque) además del texto libre, así queda registrado sin que el cultivador lo escriba.
+        $stateKey = TelegramObservationService::CACHE_PREFIX.$callbackQuery->from->id;
+        $state = cache()->get($stateKey);
+        $indoor = (is_array($state) && ! empty($state['indoor_id']) && $association !== null)
+            ? Indoor::where('tenant_id', $association->tenant_id)->find($state['indoor_id'])
+            : null;
+
+        if ($indoor !== null && $indoor->isOutdoor()) {
+            $messageText .= "\n\n🌦️ Si pasó algo con el clima, tocá una etiqueta:";
+
+            $buttons = [];
+            foreach (Indoor::CLIMATE_TAGS as $tag => $emoji) {
+                $buttons[] = Keyboard::inlineButton([
+                    'text' => $emoji.' '.$tag,
+                    'callback_data' => 'climate_tag:'.$tag,
+                ]);
+            }
+
+            foreach (array_chunk($buttons, 2) as $row) {
+                $keyboard->row($row);
+            }
+        }
+
         $keyboard->row([
             Keyboard::inlineButton([
                 'text' => '✅ Guardar sin descripción',

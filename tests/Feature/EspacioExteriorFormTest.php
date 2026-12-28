@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Tenant\Resources\IndoorResource\Pages\CreateIndoor;
 use App\Filament\Tenant\Resources\IndoorResource\Pages\ListIndoors;
 use App\Filament\Tenant\Resources\IndoorResource\Pages\ViewIndoor;
+use App\Models\CropPlan;
 use App\Models\Indoor;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -227,5 +228,49 @@ class EspacioExteriorFormTest extends TestCase
 
         $indoor = Indoor::withoutGlobalScopes()->where('tenant_id', $tenantId)->firstOrFail();
         $this->assertSame($globalId, (int) $indoor->crop_plan_id);
+    }
+
+    public function test_el_desplegable_de_planes_muestra_los_globales_y_los_del_tenant(): void
+    {
+        ['tenantId' => $tenantId, 'userId' => $userId, 'planId' => $planPropio] = $this->entorno();
+
+        $columnas = array_diff(
+            Schema::getColumnListing('crop_plans'),
+            ['id', 'tenant_id', 'name', 'created_at', 'updated_at', 'deleted_at']
+        );
+
+        $globalId = DB::table('crop_plans')->insertGetId(
+            array_fill_keys($columnas, 1) + [
+                'name' => 'Plan global',
+                'tenant_id' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+
+        $otroTenant = DB::table('tenants')->insertGetId([
+            'name' => 'Otro grupo',
+            'email' => 'otro@test.local',
+            'active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $ajenoId = DB::table('crop_plans')->insertGetId(
+            array_fill_keys($columnas, 1) + [
+                'name' => 'Plan ajeno',
+                'tenant_id' => $otroTenant,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+
+        $this->actingAs(User::find($userId));
+
+        $ids = CropPlan::query()->pluck('id')->all();
+
+        $this->assertContains($planPropio, $ids);
+        $this->assertContains($globalId, $ids);
+        $this->assertNotContains($ajenoId, $ids);
     }
 }

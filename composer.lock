@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "62bc44f303f90a2510b7258f1d41848e",
+    "content-hash": "db6f764f570dd63b5b9db486c3dc6aa9",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -2499,16 +2499,16 @@
         },
         {
             "name": "laravel/framework",
-            "version": "v10.50.3",
+            "version": "v10.50.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/framework.git",
-                "reference": "74e222cee687f957d95aaadddae69270e3205cf7"
+                "reference": "f4488e9568bcf779a8d290711f84013c1a6c6bed"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/framework/zipball/74e222cee687f957d95aaadddae69270e3205cf7",
-                "reference": "74e222cee687f957d95aaadddae69270e3205cf7",
+                "url": "https://api.github.com/repos/laravel/framework/zipball/f4488e9568bcf779a8d290711f84013c1a6c6bed",
+                "reference": "f4488e9568bcf779a8d290711f84013c1a6c6bed",
                 "shasum": ""
             },
             "require": {
@@ -2703,7 +2703,7 @@
                 "issues": "https://github.com/laravel/framework/issues",
                 "source": "https://github.com/laravel/framework"
             },
-            "time": "2026-08-12T03:46:26+00:00"
+            "time": "2026-11-24T16:21:41+00:00"
         },
         {
             "name": "laravel/prompts",
@@ -6604,16 +6604,16 @@
         },
         {
             "name": "symfony/http-foundation",
-            "version": "v6.4.45",
+            "version": "v6.4.53",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/http-foundation.git",
-                "reference": "945bfd2bcccca941f75ce45d5530b36d4cc6dc0b"
+                "reference": "6f1f8df59534a38de07214066d3fd71f2da65dc1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/http-foundation/zipball/945bfd2bcccca941f75ce45d5530b36d4cc6dc0b",
-                "reference": "945bfd2bcccca941f75ce45d5530b36d4cc6dc0b",
+                "url": "https://api.github.com/repos/symfony/http-foundation/zipball/6f1f8df59534a38de07214066d3fd71f2da65dc1",
+                "reference": "6f1f8df59534a38de07214066d3fd71f2da65dc1",
                 "shasum": ""
             },
             "require": {
@@ -6661,7 +6661,7 @@
             "description": "Defines an object-oriented layer for the HTTP specification",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/http-foundation/tree/v6.4.45"
+                "source": "https://github.com/symfony/http-foundation/tree/v6.4.53"
             },
             "funding": [
                 {
@@ -6681,7 +6681,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-08-30T20:10:39+00:00"
+            "time": "2026-12-16T06:59:51+00:00"
         },
         {
             "name": "symfony/http-kernel",
@@ -11431,12 +11431,12 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": [],
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
         "php": "^8.3"
     },
-    "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "platform-dev": [],
+    "plugin-api-version": "2.2.0"
 }

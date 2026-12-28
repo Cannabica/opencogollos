@@ -3,3 +3,13 @@
 # solo en >=12.60.0 / >=13.10.0. Requiere migración de framework (ver kanban
 # mejoras-superadmin). Quitar esta línea al completar la migración.
 GHSA-5vg9-5847-vvmq
+
+# Excepciones documentadas (2026-12-28): Laravel 10 no recibió parche para estos
+# dos avisos HIGH; el fix sólo está en >=12.74.0 / >=13.38.0+. Requieren la misma
+# migración de framework que el aviso anterior. Quitar al migrar.
+# - CVE-2026-142610 (validación numérica con exponentes extremos)
+CVE-2026-142610
+GHSA-c25c-x5r7-2v5m
+# - CVE-2026-142612 (DoS con cuerpo JSON manipulado)
+CVE-2026-142612
+GHSA-8h64-cpq2-9h2g

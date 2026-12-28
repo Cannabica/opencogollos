@@ -153,8 +153,16 @@
     "Power":"Potencia",
     "indoor_name":"Indoor: ",
     "Lamp info tooltip":"Potencia y tipo de lámpara",
-    "subheading_list_indoors":"Gestioná tus lugares de cultivo indoor, incluyendo dimensiones, iluminación y ventilación",
+    "subheading_list_indoors":"Gestioná tus lugares de cultivo: carpa o habitación, balcón, terraza o exterior",
+    "Lugar de cultivo":"Lugar de cultivo",
+    "Lugares de cultivo":"Lugares de cultivo",
     "carpa_cultivo":"Carpa de cultivo",
-    "subheading_analitycs":"Obtené gráficos y estadísticas de tus plantas y acciones"
+    "subheading_analitycs":"Obtené gráficos y estadísticas de tus plantas y acciones",
+
+    "Tipo de espacio":"Tipo de espacio",
+    "Código postal":"Código postal",
+    "Se usa para el clima de la zona":"Se usa para el clima de la zona",
+    "Exposición solar":"Exposición solar",
+    "Sin medidas cargadas":"Sin medidas cargadas"
 
 }

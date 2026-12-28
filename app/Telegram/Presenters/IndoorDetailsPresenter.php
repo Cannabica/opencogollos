@@ -44,14 +44,27 @@ final class IndoorDetailsPresenter
         $keyboard = Keyboard::make()->inline();
 
         foreach ($indoors as $indoor) {
-            $dimensions = ActionText::number($indoor->large).'×'
-                .ActionText::number($indoor->width).'×'
-                .ActionText::number($indoor->height).' cm';
-
             $text .= "\n\n🏠 <b>".e($indoor->name).'</b>'."\n";
-            $text .= '📏 '.e($dimensions)
-                .' · 🌱 '.$indoor->active_plants_count.' '.($indoor->active_plants_count === 1 ? 'planta activa' : 'plantas activas')
-                .' · 📋 '.$indoor->actions_count.' '.($indoor->actions_count === 1 ? 'acción' : 'acciones');
+
+            if ($indoor->isOutdoor()) {
+                $text .= '🌤️ '.e($indoor->typeLabel());
+                if ($indoor->sunExposureLabel() !== null) {
+                    $text .= ' · ☀️ '.e($indoor->sunExposureLabel());
+                }
+                if (! empty($indoor->postal_code)) {
+                    $text .= ' · 📍 CP '.e((string) $indoor->postal_code);
+                }
+                $text .= ' · 🌱 '.$indoor->active_plants_count.' '.($indoor->active_plants_count === 1 ? 'planta activa' : 'plantas activas')
+                    .' · 📋 '.$indoor->actions_count.' '.($indoor->actions_count === 1 ? 'acción' : 'acciones');
+            } else {
+                $dimensions = ActionText::number($indoor->large).'×'
+                    .ActionText::number($indoor->width).'×'
+                    .ActionText::number($indoor->height).' cm';
+
+                $text .= '📏 '.e($dimensions)
+                    .' · 🌱 '.$indoor->active_plants_count.' '.($indoor->active_plants_count === 1 ? 'planta activa' : 'plantas activas')
+                    .' · 📋 '.$indoor->actions_count.' '.($indoor->actions_count === 1 ? 'acción' : 'acciones');
+            }
 
             $keyboard->row([
                 Keyboard::inlineButton([
@@ -82,14 +95,27 @@ final class IndoorDetailsPresenter
             return null;
         }
 
-        $dimensions = ActionText::number($indoor->large).'×'
-            .ActionText::number($indoor->width).'×'
-            .ActionText::number($indoor->height).' cm';
-
         $message = '🏠 <b>'.e($indoor->name).'</b>'."\n";
-        $message .= '📏 '.e($dimensions)
-            .' · 🌱 '.$indoor->active_plants_count.' '.($indoor->active_plants_count === 1 ? 'planta activa' : 'plantas activas')
-            .' · 📋 '.$indoor->actions_count.' '.($indoor->actions_count === 1 ? 'acción' : 'acciones')."\n\n";
+
+        if ($indoor->isOutdoor()) {
+            $message .= '🌤️ '.e($indoor->typeLabel());
+            if ($indoor->sunExposureLabel() !== null) {
+                $message .= ' · ☀️ '.e($indoor->sunExposureLabel());
+            }
+            if (! empty($indoor->postal_code)) {
+                $message .= ' · 📍 CP '.e((string) $indoor->postal_code);
+            }
+            $message .= ' · 🌱 '.$indoor->active_plants_count.' '.($indoor->active_plants_count === 1 ? 'planta activa' : 'plantas activas')
+                .' · 📋 '.$indoor->actions_count.' '.($indoor->actions_count === 1 ? 'acción' : 'acciones')."\n\n";
+        } else {
+            $dimensions = ActionText::number($indoor->large).'×'
+                .ActionText::number($indoor->width).'×'
+                .ActionText::number($indoor->height).' cm';
+
+            $message .= '📏 '.e($dimensions)
+                .' · 🌱 '.$indoor->active_plants_count.' '.($indoor->active_plants_count === 1 ? 'planta activa' : 'plantas activas')
+                .' · 📋 '.$indoor->actions_count.' '.($indoor->actions_count === 1 ? 'acción' : 'acciones')."\n\n";
+        }
 
         $equipment = [];
         $lamps = is_array($indoor->lamps) ? $indoor->lamps : [];
@@ -125,27 +151,29 @@ final class IndoorDetailsPresenter
             $message .= implode(' · ', $equipment)."\n";
         }
 
-        $message .= '💧 Higrómetro: '.($indoor->hygometer ? 'sí' : 'no')
-            .' · 💨 Humidificador: '.($indoor->humidifier ? 'sí' : 'no')."\n";
+        if (! $indoor->isOutdoor()) {
+            $message .= '💧 Higrómetro: '.($indoor->hygometer ? 'sí' : 'no')
+                .' · 💨 Humidificador: '.($indoor->humidifier ? 'sí' : 'no')."\n";
 
-        $schedule = [];
-        if ($indoor->scheduled_time !== null) {
-            $schedule[] = $indoor->scheduled_time.' min de apertura';
-        }
-        if ($indoor->times_a_day !== null) {
-            $schedule[] = $indoor->times_a_day.' '.($indoor->times_a_day === 1 ? 'vez' : 'veces').' por día';
-        }
-        if ($indoor->peak_quantity !== null) {
-            $schedule[] = $indoor->peak_quantity.' '.($indoor->peak_quantity === 1 ? 'pico' : 'picos').' por planta';
-        }
-        $days = is_array($indoor->scheduled_days) ? array_values(array_filter($indoor->scheduled_days)) : [];
-        if ($days !== []) {
-            $schedule[] = 'días: '.implode(', ', array_map(fn ($d) => mb_strtolower((string) $d), $days));
-        }
+            $schedule = [];
+            if ($indoor->scheduled_time !== null) {
+                $schedule[] = $indoor->scheduled_time.' min de apertura';
+            }
+            if ($indoor->times_a_day !== null) {
+                $schedule[] = $indoor->times_a_day.' '.($indoor->times_a_day === 1 ? 'vez' : 'veces').' por día';
+            }
+            if ($indoor->peak_quantity !== null) {
+                $schedule[] = $indoor->peak_quantity.' '.($indoor->peak_quantity === 1 ? 'pico' : 'picos').' por planta';
+            }
+            $days = is_array($indoor->scheduled_days) ? array_values(array_filter($indoor->scheduled_days)) : [];
+            if ($days !== []) {
+                $schedule[] = 'días: '.implode(', ', array_map(fn ($d) => mb_strtolower((string) $d), $days));
+            }
 
-        $message .= $schedule !== []
-            ? '⏰ Programación: '.e(implode(' · ', $schedule))
-            : '⏰ Programación: sin configurar';
+            $message .= $schedule !== []
+                ? '⏰ Programación: '.e(implode(' · ', $schedule))
+                : '⏰ Programación: sin configurar';
+        }
 
         $keyboard = Keyboard::make()->inline();
         $keyboard->row([

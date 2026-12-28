@@ -19,7 +19,9 @@ class AdminNotifierServiceTest extends TestCase
     {
         config([
             'telegram.admin_allowed_user_ids' => '812714520',
-            'telegram.bots.admin.token' => null,
+            // Token vacío (no null): el SDK cae a getenv('TELEGRAM_BOT_TOKEN') y terminaría
+            // usando el bot tenant real. Vacío hace que falle la validación del bot admin.
+            'telegram.bots.admin.token' => '',
         ]);
 
         $this->assertSame(0, app(AdminNotifierService::class)->notify('hola'));

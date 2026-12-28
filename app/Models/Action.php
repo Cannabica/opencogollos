@@ -5,9 +5,14 @@ namespace App\Models;
 use App\Models\Scopes\TenantScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * @property-read ActionType|null $action_type
+ * @property-read Indoor|null $indoor
+ */
 class Action extends Model
 {
     use HasFactory;
@@ -24,7 +29,7 @@ class Action extends Model
         'action_date' => 'datetime',
     ];
 
-    public function indoor()
+    public function indoor(): BelongsTo
     {
         return $this->belongsTo(Indoor::class);
     }
@@ -41,7 +46,7 @@ class Action extends Model
         return $this->plants()->count();
     }
 
-    public function action_type()
+    public function action_type(): BelongsTo
     {
         return $this->belongsTo(ActionType::class);
     }

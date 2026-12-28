@@ -4,10 +4,21 @@ namespace App\Telegram\Commands;
 
 use App\Models\Indoor;
 use App\Models\Plant;
+use App\Models\Tenant;
 use App\Models\Action;
 use App\Models\ActionType;
+use App\Services\TelegramActionFlowService;
+use App\Services\TelegramObservationService;
+use App\Jobs\SendDelayedProductNotification;
+use App\Support\ActionText;
+use App\Support\TelegramDate;
+use App\Telegram\Presenters\ActionsListPresenter;
+use App\Telegram\Presenters\IndoorDetailsPresenter;
+use App\Telegram\Presenters\PlantsListPresenter;
+use App\Support\PlantState;
 use Telegram\Bot\Commands\Command;
 use Telegram\Bot\Keyboard\Keyboard;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\TelegramLogger;
 use App\Telegram\Commands\ChecksTelegramExpiration;
@@ -48,6 +59,13 @@ class CallbackHandlerCommand extends Command
                     'username' => $callbackQuery->from->username ?? ''
                 ]);
 
+                // Botones de onboarding: funcionan ANTES de tener una asociación activa.
+                if (str_starts_with((string) $data, 'onboarding:')) {
+                    $this->handleOnboardingCallback($callbackQuery, (string) $data);
+
+                    return;
+                }
+
                 // Check authentication first
                 $existingAssociation = $this->checkTelegramAssociation($telegramUserId);
                 if (!$existingAssociation) {
@@ -70,13 +88,73 @@ class CallbackHandlerCommand extends Command
                     case strpos($data, 'plants_page:') === 0:
                         $this->handlePlantsPageNavigation($callbackQuery, $data, $existingAssociation);
                         break;
-                    
+
+                    case strpos($data, 'plants_indoor:') === 0:
+                        $this->handlePlantsIndoor($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'plants_state:') === 0:
+                        $this->handlePlantsState($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'plants_filter:') === 0:
+                        $this->handlePlantsFilterMenu($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'actions_page:') === 0:
+                        $this->handleActionsPage($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'actions_indoor:') === 0:
+                        $this->handleActionsIndoor($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'actions_type:') === 0:
+                        $this->handleActionsType($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'actions_filter:') === 0:
+                        $this->handleActionsFilterMenu($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case $data === 'indoor_list':
+                        $this->handleIndoorList($callbackQuery, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'indoor_detail:') === 0:
+                        $this->handleIndoorDetail($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'toggle_plant:') === 0:
+                        $this->handleTogglePlant($callbackQuery, $data, $existingAssociation);
+                        break;
+
                     case strpos($data, 'confirm_observation:') === 0:
                         $this->handleObservationConfirmation($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case $data === 'confirm_observation_skip':
+                        $this->handleObservationSkip($callbackQuery, $existingAssociation);
+                        break;
+
+                    case $data === 'cancel_observation':
+                        $this->handleCancelObservation($callbackQuery);
                         break;
                     
                     case strpos($data, 'repeat_irrigation:') === 0:
                         $this->handleRepeatIrrigation($callbackQuery, $data, $existingAssociation);
+                        break;
+
+                    case strpos($data, 'flow:') === 0:
+                        app(TelegramActionFlowService::class)->handleCallback(
+                            $callbackQuery,
+                            (string) $data,
+                            (int) $existingAssociation->tenant_id
+                        );
+                        break;
+
+                    case strpos($data, 'reminder:') === 0:
+                        $this->handleReminderCallback($callbackQuery, (string) $data, $existingAssociation);
                         break;
                     
                     case $data === 'cancel_photo':
@@ -192,82 +270,36 @@ class CallbackHandlerCommand extends Command
         }
 
         // Guardar información para el siguiente paso
+        $stateKey = TelegramObservationService::CACHE_PREFIX.$callbackQuery->from->id;
+        $previousState = cache()->get($stateKey);
+        $selectedPlants = is_array($previousState) && ($previousState['indoor_id'] ?? null) == $indoorId
+            ? array_values(array_map('intval', $previousState['selected_plants'] ?? []))
+            : [];
+
         $nextStepData = [
             'indoor_id' => $indoorId,
             'tenant_id' => $association->tenant_id,
             'photo_info' => $photoInfo,
             'plants_count' => $plants->count(),
-            'step' => 'select_plants'
+            'selected_plants' => $selectedPlants,
+            'page' => 0,
+            'step' => 'select_plants',
         ];
-        
-        cache()->put('observation_step_' . $callbackQuery->from->id, $nextStepData, now()->addHours(24));
+        cache()->put($stateKey, $nextStepData, now()->addHours(24));
 
         $this->telegram->answerCallbackQuery([
             'callback_query_id' => $callbackQuery->id,
             'text' => '✅ Indoor seleccionado'
         ]);
 
-        // Crear teclado para selección de plantas
-        $keyboard = Keyboard::make()->inline();
-        
-        // Botón para "Todas las plantas"
-        $keyboard->row([
-            Keyboard::inlineButton([
-                'text' => '🌿 Todas las plantas',
-                'callback_data' => 'select_plants:all'
-            ])
-        ]);
-
-        // Agrupar plantas en páginas de 8 (4 filas de 2 columnas)
-        $plantPages = array_chunk($plants->toArray(), 8);
-        $currentPage = 0;
-        
-        // Organizar plantas en 2 columnas
-        $plantButtons = [];
-        foreach ($plantPages[$currentPage] as $plant) {
-            $plantButtons[] = Keyboard::inlineButton([
-                'text' => '🌱 ' . htmlspecialchars($plant['name'], ENT_QUOTES, 'UTF-8'),
-                'callback_data' => 'select_plants:' . $plant['id']
-            ]);
-        }
-        
-        // Dividir en grupos de 2 para 2 columnas
-        $buttonGroups = array_chunk($plantButtons, 2);
-        foreach ($buttonGroups as $group) {
-            $keyboard->row($group);
-        }
-
-        // Botones de navegación si hay múltiples páginas
-        if (count($plantPages) > 1) {
-            $navButtons = [];
-            if ($currentPage > 0) {
-                $navButtons[] = Keyboard::inlineButton([
-                    'text' => '⬅️ Anterior',
-                    'callback_data' => 'plant_page:' . ($currentPage - 1)
-                ]);
-            }
-            if ($currentPage < count($plantPages) - 1) {
-                $navButtons[] = Keyboard::inlineButton([
-                    'text' => 'Siguiente ➡️',
-                    'callback_data' => 'plant_page:' . ($currentPage + 1)
-                ]);
-            }
-            if (!empty($navButtons)) {
-                $keyboard->row($navButtons);
-            }
-        }
-
-        $messageText = "🏠 *Indoor seleccionado:* " . htmlspecialchars($indoor->name, ENT_QUOTES, 'UTF-8') . "\n";
-        $messageText .= "🌱 *Plantas activas:* " . $plants->count() . "\n\n";
-        $messageText .= "📋 *Selecciona las plantas para esta observación:*\n";
-        $messageText .= "_Puedes seleccionar 'Todas las plantas' o selecciona la planta individualmente. Actualmente el bot no soporta selección múltiple._";
+        $view = $this->buildPlantSelectionView($indoor, $plants, 0, $selectedPlants);
 
         $this->telegram->editMessageText([
             'chat_id' => $callbackQuery->message->chat->id,
             'message_id' => $callbackQuery->message->message_id,
-            'text' => $messageText,
-            'reply_markup' => $keyboard,
-            'parse_mode' => 'Markdown'
+            'text' => $view['text'],
+            'reply_markup' => $view['keyboard'],
+            'parse_mode' => 'HTML'
         ]);
 
         Log::info('Indoor selected for observation', [
@@ -306,100 +338,86 @@ class CallbackHandlerCommand extends Command
             return;
         }
 
-        // Obtener información de observación del cache
-        $observationData = cache()->get('observation_step_' . $callbackQuery->from->id);
-        if (!$observationData || !isset($observationData['photo_info'])) {
+        // Crear la acción desde el estado en cache (compartido con el flujo de texto libre y el
+        // botón «Guardar sin descripción»).
+        $service = app(\App\Services\TelegramObservationService::class);
+        $result = $service->createFromCache((int) $callbackQuery->from->id, (int) $association->tenant_id, $description);
+
+        if (! $result['ok']) {
             Log::error('Observation data not found in cache', [
-                'user_id' => $callbackQuery->from->id
+                'user_id' => $callbackQuery->from->id,
+                'error' => $result['error'] ?? 'desconocido',
             ]);
+
             $this->telegram->answerCallbackQuery([
                 'callback_query_id' => $callbackQuery->id,
                 'text' => '❌ Error: No se encontró la información de la observación',
-                'show_alert' => true
+                'show_alert' => true,
             ]);
+
             return;
         }
-
-        $photoInfo = $observationData['photo_info'];
-        
-        // Crear acción de observación con foto
-        // Descargar y almacenar la(s) foto(s)
-        $imagePaths = [];
-        $photoFileIds = [];
-
-        // Procesar álbumes completos o fotos individuales
-        if (!empty($photoInfo['is_album']) && !empty($photoInfo['album_photos'])) {
-            // Procesar todas las fotos del álbum
-            foreach ($photoInfo['album_photos'] as $albumPhoto) {
-                $imagePath = \App\Services\TelegramPhotoService::downloadAndStorePhoto(
-                    $albumPhoto['file_id'],
-                    'observation'
-                );
-                if ($imagePath) {
-                    $imagePaths[] = $imagePath;
-                    $photoFileIds[] = $albumPhoto['file_id'];
-                }
-            }
-            Log::info('Álbum completo procesado', [
-                'total_photos' => count($photoInfo['album_photos']),
-                'downloaded_photos' => count($imagePaths),
-                'media_group_id' => $photoInfo['media_group_id']
-            ]);
-        } else {
-            // Procesar foto individual
-            $imagePath = \App\Services\TelegramPhotoService::downloadAndStorePhoto(
-                $photoInfo['file_id'],
-                'observation'
-            );
-            if ($imagePath) {
-                $imagePaths[] = $imagePath;
-                $photoFileIds[] = $photoInfo['file_id'];
-            }
-        }
-
-        $action = Action::create([
-            'action_type_id' => 5, // Observación con foto
-            'action_date' => now(),
-            'indoor_id' => $indoorId,
-            'tenant_id' => $association->tenant_id,
-            'data' => [
-                'observation' => [
-                    'comments' => $description,
-                    'photo' => [
-                        'telegram_file_ids' => $photoFileIds,
-                        'timestamp' => now()->toISOString(),
-                        'is_album' => !empty($photoInfo['is_album']),
-                        'media_group_id' => $photoInfo['media_group_id'] ?? null,
-                        'total_photos' => count($photoFileIds)
-                    ],
-                    'image' => $imagePaths // Campo requerido por el formulario Filament
-                ]
-            ]
-        ]);
 
         $this->telegram->answerCallbackQuery([
             'callback_query_id' => $callbackQuery->id,
             'text' => '✅ Observación creada'
         ]);
 
-        $messageText = "✅ *Observación " . (!empty($photoInfo['is_album']) ? "con álbum" : "con foto") . " creada exitosamente*\n\n";
-        $messageText .= "🏠 *Indoor:* " . $indoor->name . "\n";
-        $messageText .= "📝 *Descripción:* " . ($description ?: 'Sin descripción') . "\n";
-        $messageText .= "🖼️ *" . (!empty($photoInfo['is_album']) ? "Álbum" : "Foto") . ":* " . count($photoFileIds) . " " . (!empty($photoInfo['is_album']) ? "fotos adjuntadas" : "adjuntada") . "\n";
-        $messageText .= "📅 *Fecha:* " . now()->format('d/m/Y H:i');
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $service->successMessage($result, $description),
+            'parse_mode' => 'HTML'
+        ]);
+    }
+
+    protected function handleObservationSkip($callbackQuery, $association)
+    {
+        $service = app(\App\Services\TelegramObservationService::class);
+        $result = $service->createFromCache((int) $callbackQuery->from->id, (int) $association->tenant_id, '');
+
+        if (! $result['ok']) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '⚠️ La observación ya no está disponible. Mandá la foto nuevamente.',
+                'show_alert' => true
+            ]);
+
+            return;
+        }
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '✅ Observación creada'
+        ]);
 
         $this->telegram->editMessageText([
             'chat_id' => $callbackQuery->message->chat->id,
             'message_id' => $callbackQuery->message->message_id,
-            'text' => $messageText,
-            'parse_mode' => 'Markdown'
+            'text' => $service->successMessage($result, ''),
+            'parse_mode' => 'HTML'
+        ]);
+    }
+
+    protected function handleCancelObservation($callbackQuery)
+    {
+        cache()->forget('observation_step_' . $callbackQuery->from->id);
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '❌ Observación cancelada'
         ]);
 
-        Log::info('Observation action created', [
-            'action_id' => $action->id,
-            'indoor_id' => $indoorId,
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => '❌ Observación cancelada. No se guardó ninguna acción.',
+            'parse_mode' => 'HTML'
+        ]);
+
+        Log::info('Observation cancelled', [
             'user_id' => $callbackQuery->from->id,
-            'description' => $description
+            'message_id' => $callbackQuery->message->message_id
         ]);
     }
 
@@ -431,24 +449,14 @@ class CallbackHandlerCommand extends Command
     protected function handlePlantSelection($callbackQuery, $data, $association)
     {
         $parts = explode(':', $data);
-        $plantSelection = $parts[1];
-        
-        $this->telegram->answerCallbackQuery([
-            'callback_query_id' => $callbackQuery->id,
-            'text' => '✅ Plantas seleccionadas'
-        ]);
+        $plantSelection = $parts[1] ?? '';
 
-        // Obtener información de observación actual
-        $observationData = cache()->get('observation_step_' . $callbackQuery->from->id);
-        $indoorId = $observationData['indoor_id'] ?? null;
+        $stateKey = TelegramObservationService::CACHE_PREFIX.$callbackQuery->from->id;
+        $observationData = cache()->get($stateKey);
 
-        // Obtener información de la planta si se seleccionó una específica
-        $plantName = 'Todas las plantas';
-        $selectedPlantIds = [];
-
-        if ($plantSelection !== 'all') {
-            // La planta tiene que ser del tenant de la asociación: si no, se guardaba su id en el cache
-            // y la observación terminaba creando una acción con plantas de otro grupo.
+        // La planta individual se valida primero contra el tenant (aunque no haya estado en cache):
+        // así el mensaje de error sigue siendo "No se encontró la planta" y no filtra datos ajenos.
+        if (! in_array($plantSelection, ['all', 'done'], true)) {
             $plant = Plant::whereHas('indoor', fn ($query) => $query->where('tenant_id', $association->tenant_id))
                 ->find($plantSelection);
 
@@ -467,38 +475,94 @@ class CallbackHandlerCommand extends Command
 
                 return;
             }
-
-            $plantName = htmlspecialchars($plant->name, ENT_QUOTES, 'UTF-8');
-            $selectedPlantIds = [$plant->id];
-        } else {
-            // Obtener todas las plantas activas del indoor
-            if ($indoorId) {
-                $plants = Plant::where('indoor_id', $indoorId)
-                    ->whereHas('indoor', fn ($query) => $query->where('tenant_id', $association->tenant_id))
-                    ->where('state', '!=', 'muerta')
-                    ->orderBy('name')
-                    ->get();
-                
-                $selectedPlantIds = $plants->pluck('id')->toArray();
-                $plantName = 'Todas las plantas (' . count($selectedPlantIds) . ')';
-            }
         }
 
-        // Actualizar datos de observación con plantas seleccionadas
+        if (! is_array($observationData) || ($observationData['step'] ?? null) !== 'select_plants' || empty($observationData['indoor_id'])) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '⚠️ La observación ya no está disponible. Mandá la foto nuevamente.',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $indoorId = $observationData['indoor_id'];
+        $selectedPlantIds = [];
+        $plantName = 'Todas las plantas';
+
+        if ($plantSelection === 'all') {
+            $plants = Plant::where('indoor_id', $indoorId)
+                ->whereHas('indoor', fn ($query) => $query->where('tenant_id', $association->tenant_id))
+                ->where('state', '!=', 'muerta')
+                ->orderBy('name')
+                ->get();
+
+            $selectedPlantIds = $plants->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $plantName = 'Todas las plantas ('.count($selectedPlantIds).')';
+        } elseif ($plantSelection === 'done') {
+            $selectedPlantIds = array_values(array_map('intval', $observationData['selected_plants'] ?? []));
+
+            if ($selectedPlantIds === []) {
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => 'Elegí al menos una planta (o «Todas las plantas»)',
+                    'show_alert' => true,
+                ]);
+
+                return;
+            }
+
+            $plants = Plant::whereIn('id', $selectedPlantIds)
+                ->where('indoor_id', $indoorId)
+                ->whereHas('indoor', fn ($query) => $query->where('tenant_id', $association->tenant_id))
+                ->where('state', '!=', 'muerta')
+                ->orderBy('name')
+                ->get();
+
+            $selectedPlantIds = $plants->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+            if ($selectedPlantIds === []) {
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => '❌ Las plantas seleccionadas ya no están disponibles',
+                    'show_alert' => true,
+                ]);
+
+                return;
+            }
+
+            $plantName = count($selectedPlantIds) === 1
+                ? htmlspecialchars($plants->first()->name, ENT_QUOTES, 'UTF-8')
+                : count($selectedPlantIds).' plantas seleccionadas';
+        } else {
+            $plant = Plant::whereHas('indoor', fn ($query) => $query->where('tenant_id', $association->tenant_id))
+                ->find($plantSelection);
+
+            if (! $plant || $plant->indoor_id != $indoorId) {
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => '❌ No se encontró la planta',
+                    'show_alert' => true,
+                ]);
+
+                return;
+            }
+
+            $plantName = htmlspecialchars($plant->name, ENT_QUOTES, 'UTF-8');
+            $selectedPlantIds = [(int) $plant->id];
+        }
+
         $observationData['selected_plants'] = $selectedPlantIds;
         $observationData['step'] = 'ask_description';
-        cache()->put('observation_step_' . $callbackQuery->from->id, $observationData, now()->addHours(24));
+        cache()->put($stateKey, $observationData, now()->addHours(24));
 
-        $messageText = "🌿 *Plantas seleccionadas:* " . $plantName . "\n\n";
-        $messageText .= "📝 *¿Quieres agregar un texto descriptivo para esta observación?*\n";
-        $messageText .= "_Responde con el texto que quieras agregar o escribe /skip para omitir._";
-
-        $this->telegram->editMessageText([
-            'chat_id' => $callbackQuery->message->chat->id,
-            'message_id' => $callbackQuery->message->message_id,
-            'text' => $messageText,
-            'parse_mode' => 'Markdown'
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '✅ Plantas seleccionadas'
         ]);
+
+        $this->sendAskDescriptionPrompt($callbackQuery, $plantName);
 
         Log::info('Plants selected for observation', [
             'user_id' => $callbackQuery->from->id,
@@ -509,124 +573,267 @@ class CallbackHandlerCommand extends Command
         ]);
     }
 
-    protected function handlePlantPageNavigation($callbackQuery, $data, $association)
+    protected function handleTogglePlant($callbackQuery, $data, $association)
     {
-        // Extraer el número de página del callback_data
-        $parts = explode(':', $data);
-        $requestedPage = (int) end($parts);
-        
-        $this->telegram->answerCallbackQuery([
-            'callback_query_id' => $callbackQuery->id,
-            'text' => '🔃 Cambiando página...'
-        ]);
+        $plantId = (int) (explode(':', $data)[1] ?? 0);
+        $stateKey = TelegramObservationService::CACHE_PREFIX.$callbackQuery->from->id;
+        $state = cache()->get($stateKey);
 
-        // Obtener información del mensaje actual para reconstruir el contexto
-        $currentMessage = $callbackQuery->message;
-        $currentText = $currentMessage->text;
-        
-        // Extraer el indoor_id del texto del mensaje o del cache
-        $indoorId = $this->extractIndoorIdFromMessage($currentText, $association);
-        
-        if (!$indoorId) {
-            // Intentar obtener del cache como fallback
-            $observationData = cache()->get('observation_step_' . $callbackQuery->from->id);
-            $indoorId = $observationData['indoor_id'] ?? null;
-        }
-
-        if (!$indoorId) {
-            Log::error('Could not determine indoor_id for plant page navigation', [
-                'user_id' => $callbackQuery->from->id,
-                'callback_data' => $data,
-                'message_text' => $currentText
-            ]);
-            
+        if (! is_array($state) || ($state['step'] ?? null) !== 'select_plants' || empty($state['indoor_id'])) {
             $this->telegram->answerCallbackQuery([
                 'callback_query_id' => $callbackQuery->id,
-                'text' => '❌ Error: No se pudo determinar el indoor',
-                'show_alert' => true
+                'text' => '⚠️ La selección ya no está disponible. Mandá la foto nuevamente.',
+                'show_alert' => true,
             ]);
+
             return;
         }
 
-        // Obtener plantas no muertas del indoor — del tenant de la asociación
-        $plants = Plant::where('indoor_id', $indoorId)
+        $plant = Plant::where('id', $plantId)
+            ->where('indoor_id', $state['indoor_id'])
+            ->whereHas('indoor', fn ($query) => $query->where('tenant_id', $association->tenant_id))
+            ->where('state', '!=', 'muerta')
+            ->first();
+
+        if (! $plant) {
+            Log::warning('Callback toggle_plant sobre una planta inválida o de otro tenant', [
+                'plant_id' => $plantId,
+                'tenant_id' => $association->tenant_id,
+                'user_id' => $callbackQuery->from->id,
+            ]);
+
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ No se encontró la planta',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $selected = array_values(array_map('intval', $state['selected_plants'] ?? []));
+        $marked = ! in_array($plantId, $selected, true);
+
+        if ($marked) {
+            $selected[] = $plantId;
+        } else {
+            $selected = array_values(array_diff($selected, [$plantId]));
+        }
+
+        $selected = array_values(array_unique($selected));
+        $page = (int) ($state['page'] ?? 0);
+
+        $state['selected_plants'] = $selected;
+        $state['page'] = $page;
+        cache()->put($stateKey, $state, now()->addHours(24));
+
+        $indoor = Indoor::where('tenant_id', $association->tenant_id)->find($state['indoor_id']);
+
+        if (! $indoor) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ No se encontró el indoor',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $plants = Plant::where('indoor_id', $indoor->id)
             ->whereHas('indoor', fn ($query) => $query->where('tenant_id', $association->tenant_id))
             ->where('state', '!=', 'muerta')
             ->orderBy('name')
             ->get();
 
-        $indoor = Indoor::where('tenant_id', $association->tenant_id)->find($indoorId);
-        
-        // Crear teclado para selección de plantas
-        $keyboard = Keyboard::make()->inline();
-        
-        // Botón para "Todas las plantas"
-        $keyboard->row([
-            Keyboard::inlineButton([
-                'text' => '🌿 Todas las plantas',
-                'callback_data' => 'select_plants:all'
-            ])
+        $view = $this->buildPlantSelectionView($indoor, $plants, $page, $selected);
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => ($marked ? '✅ ' : '☐ ').$plant->name.($marked ? ' marcada' : ' desmarcada'),
         ]);
 
-        // Agrupar plantas en páginas de 8 (4 filas de 2 columnas)
-        $plantPages = array_chunk($plants->toArray(), 8);
-        
-        // Validar que la página solicitada existe
-        if ($requestedPage < 0 || $requestedPage >= count($plantPages)) {
-            $requestedPage = 0; // Volver a la primera página si es inválida
-        }
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $view['text'],
+            'reply_markup' => $view['keyboard'],
+            'parse_mode' => 'HTML'
+        ]);
+    }
 
-        // Organizar plantas en 2 columnas para la página solicitada
-        $plantButtons = [];
-        foreach ($plantPages[$requestedPage] as $plant) {
-            $plantButtons[] = Keyboard::inlineButton([
-                'text' => '🌱 ' . htmlspecialchars($plant['name'], ENT_QUOTES, 'UTF-8'),
-                'callback_data' => 'select_plants:' . $plant['id']
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Plant>  $plants
+     * @param  array<int, int>  $selectedIds
+     * @return array{text: string, keyboard: Keyboard, page: int, pages: int}
+     */
+    private function buildPlantSelectionView(Indoor $indoor, $plants, int $page, array $selectedIds): array
+    {
+        $pageSize = 8;
+        $pages = (int) max(1, ceil($plants->count() / $pageSize));
+        $page = max(0, min($page, $pages - 1));
+        $pagePlants = $plants->slice($page * $pageSize, $pageSize)->values();
+
+        $keyboard = Keyboard::make()->inline();
+        $buttons = [];
+
+        foreach ($pagePlants as $plant) {
+            $checked = in_array((int) $plant->id, $selectedIds, true);
+            $buttons[] = Keyboard::inlineButton([
+                'text' => ($checked ? '✅ ' : '☐ ').htmlspecialchars($plant->name, ENT_QUOTES, 'UTF-8'),
+                'callback_data' => 'toggle_plant:'.$plant->id,
             ]);
         }
-        
-        // Dividir en grupos de 2 para 2 columnas
-        $buttonGroups = array_chunk($plantButtons, 2);
-        foreach ($buttonGroups as $group) {
+
+        foreach (array_chunk($buttons, 2) as $group) {
             $keyboard->row($group);
         }
 
-        // Botones de navegación si hay múltiples páginas
-        if (count($plantPages) > 1) {
+        $keyboard->row([
+            Keyboard::inlineButton([
+                'text' => '🌿 Todas las plantas',
+                'callback_data' => 'select_plants:all',
+            ]),
+        ]);
+
+        $keyboard->row([
+            Keyboard::inlineButton([
+                'text' => '✅ Listo ('.count($selectedIds).')',
+                'callback_data' => 'select_plants:done',
+            ]),
+            Keyboard::inlineButton([
+                'text' => '❌ Cancelar',
+                'callback_data' => 'cancel_observation',
+            ]),
+        ]);
+
+        if ($pages > 1) {
             $navButtons = [];
-            if ($requestedPage > 0) {
+            if ($page > 0) {
                 $navButtons[] = Keyboard::inlineButton([
                     'text' => '⬅️ Anterior',
-                    'callback_data' => 'plant_page:' . ($requestedPage - 1)
+                    'callback_data' => 'plant_page:'.($page - 1),
                 ]);
             }
-            if ($requestedPage < count($plantPages) - 1) {
+            if ($page < $pages - 1) {
                 $navButtons[] = Keyboard::inlineButton([
                     'text' => 'Siguiente ➡️',
-                    'callback_data' => 'plant_page:' . ($requestedPage + 1)
+                    'callback_data' => 'plant_page:'.($page + 1),
                 ]);
             }
-            if (!empty($navButtons)) {
+            if ($navButtons !== []) {
                 $keyboard->row($navButtons);
             }
         }
 
-        // Actualizar el mensaje con la nueva página
-        $this->telegram->editMessageReplyMarkup([
-            'chat_id' => $currentMessage->chat->id,
-            'message_id' => $currentMessage->message_id,
-            'reply_markup' => $keyboard
+        $text = '🏠 <b>Indoor seleccionado:</b> '.e($indoor->name)."\n";
+        $text .= '🌱 <b>Plantas activas:</b> '.$plants->count()."\n";
+        if ($pages > 1) {
+            $text .= '📄 <b>Página '.($page + 1).'/'.$pages."</b>\n";
+        }
+        $text .= "\n📋 <b>Seleccioná una o más plantas para esta observación:</b>\n";
+        $text .= 'Tocá las plantas para marcarlas (✅) y después «Listo». También podés elegir «Todas las plantas».';
+
+        return ['text' => $text, 'keyboard' => $keyboard, 'page' => $page, 'pages' => $pages];
+    }
+
+    private function sendAskDescriptionPrompt($callbackQuery, string $plantName): void
+    {
+        $messageText = "🌿 <b>Plantas seleccionadas:</b> ".$plantName."\n\n";
+        $messageText .= "📝 <b>¿Le agregás una descripción?</b>\n";
+        $messageText .= "Escribí el texto en el chat o tocá «Guardar sin descripción».\n";
+        $messageText .= "Para descartar, enviá /cancelar.";
+
+        $keyboard = Keyboard::make()->inline();
+        $keyboard->row([
+            Keyboard::inlineButton([
+                'text' => '✅ Guardar sin descripción',
+                'callback_data' => 'confirm_observation_skip',
+            ]),
+            Keyboard::inlineButton([
+                'text' => '❌ Cancelar',
+                'callback_data' => 'cancel_observation',
+            ]),
+        ]);
+
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $messageText,
+            'reply_markup' => $keyboard,
+            'parse_mode' => 'HTML'
+        ]);
+    }
+
+    protected function handlePlantPageNavigation($callbackQuery, $data, $association)
+    {
+        $parts = explode(':', $data);
+        $requestedPage = (int) end($parts);
+
+        $stateKey = TelegramObservationService::CACHE_PREFIX.$callbackQuery->from->id;
+        $state = cache()->get($stateKey);
+
+        if (! is_array($state) || ($state['step'] ?? null) !== 'select_plants' || empty($state['indoor_id'])) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '⚠️ La selección ya no está disponible. Mandá la foto nuevamente.',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $indoor = Indoor::where('tenant_id', $association->tenant_id)->find($state['indoor_id']);
+
+        if (! $indoor) {
+            Log::error('Could not determine indoor_id for plant page navigation', [
+                'user_id' => $callbackQuery->from->id,
+                'callback_data' => $data,
+                'indoor_id' => $state['indoor_id'],
+            ]);
+
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ No se encontró el indoor',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $plants = Plant::where('indoor_id', $indoor->id)
+            ->whereHas('indoor', fn ($query) => $query->where('tenant_id', $association->tenant_id))
+            ->where('state', '!=', 'muerta')
+            ->orderBy('name')
+            ->get();
+
+        $selected = array_values(array_map('intval', $state['selected_plants'] ?? []));
+        $view = $this->buildPlantSelectionView($indoor, $plants, $requestedPage, $selected);
+
+        $state['page'] = $view['page'];
+        cache()->put($stateKey, $state, now()->addHours(24));
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '🔃 Cambiando página...'
+        ]);
+
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $view['text'],
+            'reply_markup' => $view['keyboard'],
+            'parse_mode' => 'HTML'
         ]);
 
         Log::info('Plant page navigation completed', [
             'user_id' => $callbackQuery->from->id,
             'callback_data' => $data,
-            'requested_page' => $requestedPage,
-            'total_pages' => count($plantPages),
-            'indoor_id' => $indoorId
+            'requested_page' => $view['page'],
+            'total_pages' => $view['pages'],
+            'indoor_id' => $indoor->id,
         ]);
     }
-    
+
     protected function extractIndoorIdFromMessage($messageText, $association)
     {
         // Buscar el indoor_id en el texto del mensaje
@@ -666,77 +873,255 @@ class CallbackHandlerCommand extends Command
 
     protected function handlePlantsPageNavigation($callbackQuery, $data, $association)
     {
-        // Extraer el número de página del callback_data
+        $page = (int) (explode(':', $data)[1] ?? 0);
+        $this->renderPlantsCallback($callbackQuery, $association, $page, null, null, '🔃 Cambiando página...');
+    }
+
+    protected function handlePlantsIndoor($callbackQuery, $data, $association)
+    {
         $parts = explode(':', $data);
-        $requestedPage = (int) end($parts);
-        
+        $indoorId = (int) ($parts[1] ?? 0);
+        $page = (int) ($parts[2] ?? 0);
+
+        $indoor = Indoor::where('tenant_id', $association->tenant_id)->find($indoorId);
+        if (! $indoor) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ No se encontró el indoor',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $this->renderPlantsCallback($callbackQuery, $association, $page, $indoorId, null, '🏠 Filtrando por indoor...');
+    }
+
+    protected function handlePlantsState($callbackQuery, $data, $association)
+    {
+        $parts = explode(':', $data);
+        $stateKey = (string) ($parts[1] ?? '');
+        $page = (int) ($parts[2] ?? 0);
+
+        if (! array_key_exists($stateKey, PlantState::filterable())) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ Estado no válido',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $this->renderPlantsCallback($callbackQuery, $association, $page, null, $stateKey, '🌸 Filtrando por estado...');
+    }
+
+    protected function handlePlantsFilterMenu($callbackQuery, $data, $association)
+    {
+        $kind = (string) (explode(':', $data)[1] ?? '');
+        $tenant = Tenant::find($association->tenant_id);
+        $presenter = app(PlantsListPresenter::class);
+
+        $rendered = match ($kind) {
+            'indoor' => $tenant ? $presenter->renderIndoorMenu($tenant) : null,
+            'state' => $tenant ? $presenter->renderStateMenu($tenant) : null,
+            default => null,
+        };
+
         $this->telegram->answerCallbackQuery([
             'callback_query_id' => $callbackQuery->id,
-            'text' => '🔃 Cambiando página...'
+            'text' => $kind === 'state' ? '🌸 Filtrar por estado' : '🏠 Filtrar por indoor',
         ]);
 
-        // Obtener información del mensaje actual
-        $currentMessage = $callbackQuery->message;
-        $currentText = $currentMessage->text;
-
-        // Obtener todas las plantas del tenant usando el tenant_id de la asociación
-        $indoors = Indoor::where('tenant_id', $association->tenant_id)
-            ->with(['plants.seedType'])
-            ->get();
-        $allPlants = [];
-        
-        foreach ($indoors as $indoor) {
-            foreach ($indoor->plants->where('state', '!=', 'muerta') as $plant) {
-                $allPlants[] = Keyboard::inlineButton([
-                    'text'          => htmlspecialchars($plant->name, ENT_QUOTES, 'UTF-8'),
-                    'callback_data' => 'plantdetails:'.$plant->id,
-                ]);
-            }
-        }
-
-        // Group plants into pages of 6 (3 rows of 2 columns)
-        $plantPages = array_chunk($allPlants, 6);
-        
-        // Validar que la página solicitada existe
-        if ($requestedPage < 0 || $requestedPage >= count($plantPages)) {
-            $requestedPage = 0; // Volver a la primera página si es inválida
-        }
-
-        // Crear teclado para la página solicitada
-        $keyboard = Keyboard::make()->inline();
-
-        // Add plants for requested page
-        if (isset($plantPages[$requestedPage])) {
-            $buttonGroups = array_chunk($plantPages[$requestedPage], 2);
-            foreach ($buttonGroups as $group) {
-                $keyboard->row($group);
-            }
-        }
-
-        // Add navigation buttons if there are multiple pages
-        if (count($plantPages) > 1) {
-            $navButtons = [];
-            if ($requestedPage > 0) {
-                $navButtons[] = Keyboard::inlineButton([
-                    'text' => '⬅️ Anterior',
-                    'callback_data' => 'plants_page:' . ($requestedPage - 1)
-                ]);
-            }
-            if ($requestedPage < count($plantPages) - 1) {
-                $navButtons[] = Keyboard::inlineButton([
-                    'text' => 'Siguiente ➡️',
-                    'callback_data' => 'plants_page:' . ($requestedPage + 1)
-                ]);
-            }
-            if (!empty($navButtons)) {
-                $keyboard->row($navButtons);
-            }
-        }
-
-        $this->telegram->editMessageReplyMarkup([
+        $this->telegram->editMessageText([
             'chat_id' => $callbackQuery->message->chat->id,
             'message_id' => $callbackQuery->message->message_id,
-            'reply_markup' => $keyboard
+            'text' => $rendered['text'] ?? "🌱 No hay plantas para filtrar.\nPodés agregarlas desde el panel web.",
+            'parse_mode' => 'HTML',
+        ] + ($rendered ? ['reply_markup' => $rendered['keyboard']] : []));
+    }
+
+    private function renderPlantsCallback($callbackQuery, $association, int $page, ?int $indoorId, ?string $stateKey, string $answer): void
+    {
+        $tenant = Tenant::find($association->tenant_id);
+        $rendered = $tenant
+            ? app(PlantsListPresenter::class)->render($tenant, $page, $indoorId, $stateKey)
+            : null;
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => $answer,
+        ]);
+
+        if ($rendered === null) {
+            $this->telegram->editMessageText([
+                'chat_id' => $callbackQuery->message->chat->id,
+                'message_id' => $callbackQuery->message->message_id,
+                'text' => "🌱 Todavía no tenés plantas cargadas.\nPodés agregarlas desde el panel web para empezar a registrar acciones.",
+                'parse_mode' => 'HTML',
+            ]);
+
+            return;
+        }
+
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $rendered['text'],
+            'reply_markup' => $rendered['keyboard'],
+            'parse_mode' => 'HTML',
+        ]);
+    }
+
+    protected function handleActionsPage($callbackQuery, $data, $association)
+    {
+        $page = (int) (explode(':', $data)[1] ?? 0);
+        $this->renderActionsCallback($callbackQuery, $association, $page, null, null, '📋 Últimas acciones');
+    }
+
+    protected function handleActionsIndoor($callbackQuery, $data, $association)
+    {
+        $parts = explode(':', $data);
+        $indoorId = (int) ($parts[1] ?? 0);
+        $page = (int) ($parts[2] ?? 0);
+
+        $indoor = Indoor::where('tenant_id', $association->tenant_id)->find($indoorId);
+        if (! $indoor) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ No se encontró el indoor',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $this->renderActionsCallback($callbackQuery, $association, $page, $indoorId, null, '🏠 Filtrando por indoor...');
+    }
+
+    protected function handleActionsType($callbackQuery, $data, $association)
+    {
+        $parts = explode(':', $data);
+        $typeId = (int) ($parts[1] ?? 0);
+        $page = (int) ($parts[2] ?? 0);
+
+        if ($typeId <= 0 || ! ActionType::find($typeId)) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ Tipo de acción no válido',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $this->renderActionsCallback($callbackQuery, $association, $page, null, $typeId, '🧩 Filtrando por tipo...');
+    }
+
+    protected function handleActionsFilterMenu($callbackQuery, $data, $association)
+    {
+        $kind = (string) (explode(':', $data)[1] ?? '');
+        $tenant = Tenant::find($association->tenant_id);
+        $presenter = app(ActionsListPresenter::class);
+
+        $rendered = match ($kind) {
+            'indoor' => $tenant ? $presenter->renderIndoorMenu($tenant) : null,
+            'type' => $tenant ? $presenter->renderTypeMenu($tenant) : null,
+            default => null,
+        };
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => $kind === 'type' ? '🧩 Filtrar por tipo' : '🏠 Filtrar por indoor',
+        ]);
+
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $rendered['text'] ?? "📋 Todavía no hay acciones registradas.",
+            'parse_mode' => 'HTML',
+        ] + ($rendered ? ['reply_markup' => $rendered['keyboard']] : []));
+    }
+
+    private function renderActionsCallback($callbackQuery, $association, int $page, ?int $indoorId, ?int $typeId, string $answer): void
+    {
+        $tenant = Tenant::find($association->tenant_id);
+        $rendered = $tenant
+            ? app(ActionsListPresenter::class)->render($tenant, $page, $indoorId, $typeId)
+            : null;
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => $answer,
+        ]);
+
+        if ($rendered === null) {
+            $this->telegram->editMessageText([
+                'chat_id' => $callbackQuery->message->chat->id,
+                'message_id' => $callbackQuery->message->message_id,
+                'text' => "📋 Todavía no hay acciones registradas.\nMandá una foto para crear tu primera observación o agregá acciones desde el panel web.",
+                'parse_mode' => 'HTML',
+            ]);
+
+            return;
+        }
+
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $rendered['text'],
+            'reply_markup' => $rendered['keyboard'],
+            'parse_mode' => 'HTML',
+        ]);
+    }
+
+    protected function handleIndoorList($callbackQuery, $association)
+    {
+        $tenant = Tenant::find($association->tenant_id);
+        $rendered = $tenant ? app(IndoorDetailsPresenter::class)->renderList($tenant) : null;
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '🏠 Mis indoors',
+        ]);
+
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $rendered['text'] ?? "🏠 Todavía no tenés indoors cargados.\nPodés crear tu primer indoor desde el panel web.",
+            'parse_mode' => 'HTML',
+        ] + ($rendered ? ['reply_markup' => $rendered['keyboard']] : []));
+    }
+
+    protected function handleIndoorDetail($callbackQuery, $data, $association)
+    {
+        $indoorId = (int) (explode(':', $data)[1] ?? 0);
+        $tenant = Tenant::find($association->tenant_id);
+        $rendered = $tenant
+            ? app(IndoorDetailsPresenter::class)->renderDetail($tenant, $indoorId)
+            : null;
+
+        if ($rendered === null) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ No se encontró el indoor',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '🏠 Indoor',
+        ]);
+
+        $this->telegram->editMessageText([
+            'chat_id' => $callbackQuery->message->chat->id,
+            'message_id' => $callbackQuery->message->message_id,
+            'text' => $rendered['text'],
+            'reply_markup' => $rendered['keyboard'],
+            'parse_mode' => 'HTML',
         ]);
     }
 
@@ -761,6 +1146,17 @@ class CallbackHandlerCommand extends Command
             return;
         }
 
+        // Idempotencia: si el usuario toca dos veces el botón (o el mensaje todavía no se
+        // actualizó), el segundo callback no crea otro riego. El lock dura 15 s.
+        $lockKey = 'repeat_irrigation_lock:'.$callbackQuery->from->id.':'.$originalAction->id;
+        if (! cache()->add($lockKey, true, now()->addSeconds(15))) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '⏳ Este riego ya se está repitiendo',
+            ]);
+            return;
+        }
+
         // Create a new irrigation action with the same data
         $newAction = Action::create([
             'action_type_id' => 1, // Irrigation
@@ -781,38 +1177,36 @@ class CallbackHandlerCommand extends Command
             'text' => '✅ Riego repetido exitosamente'
         ]);
 
-        $messageText = "💧 *Riego repetido exitosamente*\n\n";
-        $messageText .= "🏠 *Indoor:* " . ($originalAction->indoor->name ?? 'N/A') . "\n";
-        
-        $irrigationData = $originalAction->data['irrigation'] ?? [];
-        $irrigationType = $irrigationData['irrigation_type'] ?? '';
-        
-        if ($irrigationType === 'liters') {
-            $messageText .= "💦 *Tipo:* Litros\n";
-            $messageText .= "📊 *Cantidad:* " . ($irrigationData['liters'] ?? '0') . " litros\n";
-        } elseif ($irrigationType === 'timer') {
-            $messageText .= "💦 *Tipo:* Temporizador\n";
-            $messageText .= "⏰ *Tiempo:* " . ($irrigationData['timer'] ?? '0') . " minutos\n";
-        }
-        
-        $messageText .= "🌱 *Plantas seleccionadas:* " . $originalAction->plants->count() . "\n";
-        
-        // List the plants if there are not too many
-        if ($originalAction->plants->count() <= 10) {
-            foreach ($originalAction->plants as $plant) {
-                $messageText .= "   • " . $plant->name . "\n";
+        $lines = [
+            '💧 <b>Riego repetido</b>',
+            '',
+            '🏠 <b>Indoor:</b> '.e($originalAction->indoor->name ?? 'Sin indoor'),
+            '💦 <b>Riego:</b> '.e(ActionText::detail($originalAction)),
+            '',
+        ];
+
+        $plants = $originalAction->plants;
+        $lines[] = '🌱 <b>Plantas ('.$plants->count().'):</b>';
+        if ($plants->isEmpty()) {
+            $lines[] = '• Sin plantas asociadas';
+        } elseif ($plants->count() <= 10) {
+            foreach ($plants as $plant) {
+                $lines[] = '• '.e($plant->name);
             }
         } else {
-            $messageText .= "   • " . $originalAction->plants->count() . " plantas en total\n";
+            $lines[] = '• '.$plants->count().' plantas en total';
         }
-        
-        $messageText .= "📅 *Fecha:* " . now()->format('d/m/Y H:i');
+
+        $lines[] = '';
+        $lines[] = '📅 <b>Fecha:</b> '.TelegramDate::now();
+
+        $messageText = implode("\n", $lines);
 
         $this->telegram->editMessageText([
             'chat_id' => $callbackQuery->message->chat->id,
             'message_id' => $callbackQuery->message->message_id,
             'text' => $messageText,
-            'parse_mode' => 'Markdown'
+            'parse_mode' => 'HTML',
         ]);
 
         Log::info('Irrigation repeated', [
@@ -820,6 +1214,292 @@ class CallbackHandlerCommand extends Command
             'new_action_id' => $newAction->id,
             'user_id' => $callbackQuery->from->id,
             'plants_count' => $originalAction->plants->count()
+        ]);
+    }
+
+    protected function handleOnboardingCallback($callbackQuery, string $data): void
+    {
+        $platformUrl = config('platform.platform_url') ? rtrim((string) config('platform.platform_url'), '/') : '';
+        $chatId = $callbackQuery->message->chat->id;
+        $messageId = $callbackQuery->message->message_id;
+
+        $keyboard = Keyboard::make()->inline();
+        if ($platformUrl !== '') {
+            $keyboard->row([
+                Keyboard::inlineButton([
+                    'text' => '🌐 Abrir panel web',
+                    'url' => $platformUrl.'/tenant/tenant-page',
+                ]),
+            ]);
+        }
+
+        if ($data === 'onboarding:how') {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❓ Cómo funciona',
+            ]);
+
+            $text = "❓ <b>Cómo funciona</b>\n\n";
+            $text .= "Con el bot podés:\n";
+            $text .= "🌱 Ver tus plantas y filtrarlas por indoor o estado.\n";
+            $text .= "🏠 Ver tus indoors, su equipamiento y programación.\n";
+            $text .= "📋 Consultar las últimas acciones con filtros.\n";
+            $text .= "➕ Registrar riegos, podas, aplicaciones, trasplantes, bajas y cambios de estado.\n";
+            $text .= "📸 Mandar una foto para guardar una observación.\n\n";
+            $text .= 'Para empezar, vinculá tu cuenta con /auth TU_TOKEN.';
+
+            $keyboard->row([
+                Keyboard::inlineButton(['text' => '🔑 Ya tengo un token', 'callback_data' => 'onboarding:auth']),
+            ]);
+
+            $this->telegram->editMessageText([
+                'chat_id' => $chatId,
+                'message_id' => $messageId,
+                'text' => $text,
+                'reply_markup' => $keyboard,
+                'parse_mode' => 'HTML',
+            ]);
+
+            return;
+        }
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '🔑 Vincular cuenta',
+        ]);
+
+        $text = "🔑 <b>Vincular tu cuenta</b>\n\n";
+        $text .= "1. Entrá al panel web y abrí «Mi grupo».\n";
+        $text .= "2. Generá un token en la sección de Telegram.\n";
+        $text .= "3. Copiá el token y mandame:\n\n";
+        $text .= '<code>/auth TU_TOKEN</code>'."\n\n";
+        $text .= 'El token vence; si ya no sirve, generá uno nuevo.';
+
+        $keyboard->row([
+            Keyboard::inlineButton(['text' => '❓ Cómo funciona', 'callback_data' => 'onboarding:how']),
+        ]);
+
+        $this->telegram->editMessageText([
+            'chat_id' => $chatId,
+            'message_id' => $messageId,
+            'text' => $text,
+            'reply_markup' => $keyboard,
+            'parse_mode' => 'HTML',
+        ]);
+    }
+
+    protected function handleReminderCallback($callbackQuery, string $data, $association): void
+    {
+        $parts = explode(':', $data);
+        $operation = (string) ($parts[1] ?? '');
+        $actionId = (int) ($parts[2] ?? 0);
+        $chatId = $callbackQuery->message->chat->id;
+        $messageId = $callbackQuery->message->message_id;
+
+        $action = Action::with(['indoor', 'plants'])
+            ->where('tenant_id', $association->tenant_id)
+            ->find($actionId);
+
+        if (! $action) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ No se encontró la aplicación del recordatorio',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        if ((int) $action->action_type_id !== 3) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ Este recordatorio no corresponde a una aplicación de producto',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        $dataOriginal = is_array($action->data) ? $action->data : [];
+        $application = is_array($dataOriginal['product_application'] ?? null) ? $dataOriginal['product_application'] : [];
+        $applicationType = (string) ($application['application_type'] ?? 'other');
+        $reminderStatus = (string) ($application['reminder_status'] ?? '');
+
+        if (in_array($reminderStatus, ['done', 'dismissed'], true)) {
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => $reminderStatus === 'done'
+                    ? '✅ Esta aplicación ya quedó registrada desde el recordatorio'
+                    : '❌ Este recordatorio ya fue descartado',
+                'show_alert' => true,
+            ]);
+
+            return;
+        }
+
+        if ($operation === 'do') {
+            $lockKey = 'reminder_do_'.$association->tenant_id.'_'.$action->id;
+            if (! cache()->add($lockKey, 1, now()->addSeconds(10))) {
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => '⏳ Ya estoy registrando esta aplicación',
+                ]);
+
+                return;
+            }
+
+            try {
+                $newAction = DB::transaction(function () use ($action, $association, $applicationType, $application) {
+                    $newAction = Action::withoutGlobalScopes()->create([
+                        'action_type_id' => 3,
+                        'action_date' => now(),
+                        'indoor_id' => $action->indoor_id,
+                        'tenant_id' => $association->tenant_id,
+                        'data' => ['product_application' => [
+                            'application_type' => $applicationType,
+                            'reminder_time' => 'none',
+                            'observation' => (string) ($application['observation'] ?? ''),
+                            'comments' => '',
+                        ]],
+                    ]);
+
+                    $newAction->plants()->attach($action->plants->pluck('id')->all());
+
+                    $actionClass = $action->action_type?->action_class;
+                    if ($actionClass && class_exists($actionClass)) {
+                        $instance = new $actionClass;
+                        foreach ($action->plants as $plant) {
+                            $instance->trigger($plant, (array) $newAction->data);
+                        }
+                    }
+
+                    // Marcar el recordatorio original como resuelto: un toque repetido o
+                    // un botón viejo en otro dispositivo no vuelven a registrar la aplicación.
+                    $original = Action::withoutGlobalScopes()->find($action->id);
+                    if ($original) {
+                        $originalData = is_array($original->data) ? $original->data : [];
+                        $originalData['product_application'] = array_merge(
+                            is_array($originalData['product_application'] ?? null) ? $originalData['product_application'] : [],
+                            ['reminder_status' => 'done']
+                        );
+                        $original->data = $originalData;
+                        $original->save();
+                    }
+
+                    return $newAction;
+                });
+            } catch (\Throwable $e) {
+                cache()->forget($lockKey);
+                Log::error('Error registrando aplicación desde recordatorio', [
+                    'action_id' => $action->id,
+                    'tenant_id' => $association->tenant_id,
+                    'error' => $e->getMessage(),
+                ]);
+
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => '❌ No pude registrar la aplicación. Probá de nuevo.',
+                    'show_alert' => true,
+                ]);
+
+                return;
+            }
+
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '✅ Aplicación registrada',
+            ]);
+
+            $text = "✅ <b>Aplicación registrada</b>\n\n";
+            $text .= '🏠 <b>Indoor:</b> '.e($action->indoor->name ?? 'Sin indoor')."\n";
+            $text .= '🧪 <b>Tipo:</b> '.e(ActionText::applicationType($applicationType))."\n";
+            if (! empty($application['observation'])) {
+                $text .= '📝 <b>Producto:</b> '.e((string) $application['observation'])."\n";
+            }
+            $text .= '🌱 <b>Plantas:</b> '.$action->plants->count()."\n";
+            $text .= '🕒 <b>Fecha:</b> '.TelegramDate::now();
+
+            $keyboard = Keyboard::make()->inline();
+            $keyboard->row([
+                Keyboard::inlineButton(['text' => '📋 Ver acción', 'callback_data' => 'actiondetails:'.$newAction->id]),
+                Keyboard::inlineButton(['text' => '🌱 Ver plantas', 'callback_data' => 'plants_page:0']),
+            ]);
+
+            $this->telegram->editMessageText([
+                'chat_id' => $chatId,
+                'message_id' => $messageId,
+                'text' => $text,
+                'reply_markup' => $keyboard,
+                'parse_mode' => 'HTML',
+            ]);
+
+            return;
+        }
+
+        if ($operation === 'snooze') {
+            $snoozeLockKey = 'reminder_snooze_'.$association->tenant_id.'_'.$action->id;
+            if (! cache()->add($snoozeLockKey, 1, now()->addSeconds(10))) {
+                $this->telegram->answerCallbackQuery([
+                    'callback_query_id' => $callbackQuery->id,
+                    'text' => '⏳ Ya pospuse este recordatorio',
+                ]);
+
+                return;
+            }
+
+            dispatch(new SendDelayedProductNotification(
+                $applicationType,
+                max(1, $action->plants->count()),
+                (int) $association->tenant_id,
+                (int) $action->id
+            ))->delay(now()->addDay());
+
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '⏰ Te lo recuerdo mañana',
+            ]);
+
+            $this->telegram->editMessageText([
+                'chat_id' => $chatId,
+                'message_id' => $messageId,
+                'text' => "⏰ <b>Recordatorio pospuesto 24 horas</b>\nTe voy a avisar de nuevo mañana a esta hora.",
+                'parse_mode' => 'HTML',
+            ]);
+
+            return;
+        }
+
+        if ($operation === 'dismiss') {
+            $original = Action::withoutGlobalScopes()->find($action->id);
+            if ($original) {
+                $originalData = is_array($original->data) ? $original->data : [];
+                $originalData['product_application'] = array_merge(
+                    is_array($originalData['product_application'] ?? null) ? $originalData['product_application'] : [],
+                    ['reminder_status' => 'dismissed']
+                );
+                $original->data = $originalData;
+                $original->save();
+            }
+
+            $this->telegram->answerCallbackQuery([
+                'callback_query_id' => $callbackQuery->id,
+                'text' => '❌ Recordatorio descartado',
+            ]);
+
+            $this->telegram->editMessageText([
+                'chat_id' => $chatId,
+                'message_id' => $messageId,
+                'text' => "❌ <b>Recordatorio descartado</b>\nNo te voy a volver a avisar por esta aplicación.",
+                'parse_mode' => 'HTML',
+            ]);
+
+            return;
+        }
+
+        $this->telegram->answerCallbackQuery([
+            'callback_query_id' => $callbackQuery->id,
+            'text' => '❌ Acción no reconocida',
+            'show_alert' => true,
         ]);
     }
 

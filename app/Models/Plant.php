@@ -5,8 +5,14 @@ namespace App\Models;
 use App\Models\Scopes\TenantScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * @property-read Seed|null $seedType
+ * @property-read Indoor|null $indoor
+ */
 class Plant extends Model
 {
     use HasFactory;
@@ -18,16 +24,17 @@ class Plant extends Model
         'soil_enrichment' => 'json',
     ];
 
-    public function seedType()
+    public function seedType(): BelongsTo
     {
         return $this->belongsTo(Seed::class, 'seed_id');
     }
 
-    public function seed()
+    public function seed(): BelongsTo
     {
         return $this->belongsTo(Seed::class);
     }
-    public function indoor()
+
+    public function indoor(): BelongsTo
     {
         return $this->belongsTo(Indoor::class);
     }
@@ -37,7 +44,7 @@ class Plant extends Model
     //     return $this->belongsTo(PlantState::class, 'plant_state_id');
     // }
 
-    public function actions()
+    public function actions(): BelongsToMany
     {
         return $this->belongsToMany(Action::class, 'action_plant')
                     ->withTimestamps()

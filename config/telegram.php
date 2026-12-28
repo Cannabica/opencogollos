@@ -47,7 +47,11 @@ return [
                 'actionslist',
                 'actiondetails',
                 'callback',
-                'photo'
+                'photo',
+                'help',
+                'observationdescription',
+                'registrar',
+                'actioninput',
             ],
         ],
 
@@ -189,6 +193,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Zona horaria de las fechas visibles en el bot
+    |--------------------------------------------------------------------------
+    |
+    | La aplicación trabaja en UTC; los mensajes del bot muestran fechas en esta
+    | zona (por defecto hora de Argentina). Ver App\Support\TelegramDate.
+    |
+    */
+    'display_timezone' => env('TELEGRAM_DISPLAY_TIMEZONE', 'America/Argentina/Buenos_Aires'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Resolve Injected Dependencies in commands [Optional]
     |--------------------------------------------------------------------------
     |
@@ -311,6 +326,10 @@ return [
         'photo' => App\Telegram\Commands\PhotoHandlerCommand::class,
         'callback' => App\Telegram\Commands\CallbackHandlerCommand::class,
         'repetirriego' => App\Telegram\Commands\RepeatLastIrrigationCommand::class,
+        'help' => App\Telegram\Commands\HelpCommand::class,
+        'observationdescription' => App\Telegram\Commands\ObservationDescriptionCommand::class,
+        'registrar' => App\Telegram\Commands\RegisterActionCommand::class,
+        'actioninput' => App\Telegram\Commands\ActionInputCommand::class,
 
         // Comandos del bot de administración (superadmin)
         'admin_start' => App\Telegram\Admin\Commands\StartCommand::class,

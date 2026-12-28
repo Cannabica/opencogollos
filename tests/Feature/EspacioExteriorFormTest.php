@@ -196,4 +196,36 @@ class EspacioExteriorFormTest extends TestCase
             ->assertSee('3 veces al día')
             ->assertDontSee('Sin plan de cultivo');
     }
+
+    public function test_un_balcon_puede_usar_un_plan_de_cultivo_global(): void
+    {
+        ['tenantId' => $tenantId, 'userId' => $userId] = $this->entorno();
+
+        $globalId = DB::table('crop_plans')->insertGetId(
+            array_fill_keys(
+                array_diff(Schema::getColumnListing('crop_plans'), ['id', 'tenant_id', 'name', 'created_at', 'updated_at', 'deleted_at']),
+                1
+            ) + [
+                'name' => 'Plan global',
+                'tenant_id' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+
+        $this->actingAs(User::find($userId));
+
+        Livewire::test(CreateIndoor::class)
+            ->fillForm([
+                'name' => 'Balcón con plan global',
+                'type' => 'balcony',
+                'postal_code' => '1425',
+                'crop_plan_id' => $globalId,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $indoor = Indoor::withoutGlobalScopes()->where('tenant_id', $tenantId)->firstOrFail();
+        $this->assertSame($globalId, (int) $indoor->crop_plan_id);
+    }
 }

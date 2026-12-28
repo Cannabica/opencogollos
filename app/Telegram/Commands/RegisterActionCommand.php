@@ -17,7 +17,11 @@ class RegisterActionCommand extends Command
     public function handle()
     {
         try {
-            $telegramUserId = $this->getUpdate()->getMessage()->getFrom()->getId();
+            $message = $this->getUpdate()->message;
+            if (! $message || ! $message->from) {
+                return;
+            }
+            $telegramUserId = (int) $message->from->id;
             $association = $this->checkTelegramAssociation($telegramUserId);
             if (! $association) {
                 $this->replyWithMessage([

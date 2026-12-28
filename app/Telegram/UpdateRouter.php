@@ -59,9 +59,9 @@ class UpdateRouter
             return;
         }
 
-        $from = $message->getFrom();
-        $userId = $from ? (int) $from->getId() : null;
-        $text = trim((string) $message->getText());
+        $from = $message->from;
+        $userId = $from ? (int) $from->id : null;
+        $text = trim((string) ($message->text ?? ''));
         $isCommand = str_starts_with($text, '/');
         $command = strtolower((string) strtok(ltrim($text, '/'), " \n\t@"));
 
@@ -113,7 +113,7 @@ class UpdateRouter
             // Texto suelto sin flujo activo: antes no contestaba nada.
             if ($userId) {
                 Telegram::sendMessage([
-                    'chat_id' => $message->getChat()->getId(),
+                    'chat_id' => $message->chat->id,
                     'text' => "🤔 No entendí ese mensaje.\nUsá el menú de abajo o /help para ver qué puedo hacer.",
                 ]);
             }

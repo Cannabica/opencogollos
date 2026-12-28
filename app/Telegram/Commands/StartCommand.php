@@ -14,8 +14,8 @@ class StartCommand extends Command
 
     public function handle()
     {
-        $message = $this->getUpdate()->getMessage();
-        $userId = $message?->getFrom()?->getId();
+        $message = $this->getUpdate()->message;
+        $userId = $message?->from?->id ? (int) $message->from->id : null;
 
         $association = null;
         if ($userId) {
@@ -43,7 +43,7 @@ class StartCommand extends Command
 
     private function sendLinkedWelcome(TelegramUserTenant $association): void
     {
-        $firstName = trim((string) ($this->getUpdate()->getMessage()?->getFrom()?->getFirstName() ?? ''));
+        $firstName = trim((string) ($this->getUpdate()->message?->from?->firstName ?? ''));
         $greeting = $firstName !== '' ? '👋 ¡Buenas, '.e($firstName).'!' : '👋 ¡Buenas!';
 
         $text = $greeting."\n\n";

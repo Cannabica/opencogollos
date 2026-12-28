@@ -31,19 +31,19 @@ class ObservationDescriptionCommand extends Command implements CommandInterface
     {
         try {
             $update = $this->getUpdate();
-            $message = $update->getMessage();
+            $message = $update->message;
 
-            if (! $message) {
+            if (! $message || ! $message->from) {
                 return;
             }
 
-            $telegramUserId = $message->getFrom()->getId();
+            $telegramUserId = (int) $message->from->id;
             $association = $this->checkTelegramAssociation($telegramUserId);
             if (! $association) {
                 return;
             }
 
-            $text = trim((string) $message->getText());
+            $text = trim((string) ($message->text ?? ''));
             $lower = mb_strtolower($text);
 
             if ($lower === '/cancelar') {

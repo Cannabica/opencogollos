@@ -710,7 +710,8 @@ class ObservationFlowTest extends TestCase
         $this->ruta($this->updateDeCallback('toggle_plant:'.$grupo['plant']->id, self::CHAT_A));
 
         $estado = cache()->get(TelegramObservationService::CACHE_PREFIX.self::CHAT_A);
-        $this->assertSame([$grupo['plant']->id], $estado['selected_plants']);
+        $this->assertIsArray($estado);
+        $this->assertSame([$grupo['plant']->id], $estado['selected_plants'] ?? null);
 
         // Al mandar otra foto sin cancelar, la observación arranca de cero.
         $this->ruta($this->updateDeFoto(self::CHAT_A));
@@ -718,6 +719,7 @@ class ObservationFlowTest extends TestCase
 
         $this->ruta($this->updateDeCallback('select_indoor:'.$grupo['indoor']->id, self::CHAT_A, '', self::FOTO_MSG_ID));
         $estado = cache()->get(TelegramObservationService::CACHE_PREFIX.self::CHAT_A);
+        $this->assertIsArray($estado);
         $this->assertSame([], $estado['selected_plants']);
     }
 

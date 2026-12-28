@@ -60,11 +60,11 @@ final class ActionsListPresenter
             ->skip($offset)
             ->take(self::LIMIT)
             ->get()
-            ->map(function ($action) {
+            ->map(function (Action $action) {
                 if (isset($action->data['plants'])) {
-                    $action->plants = $action->plants->merge(
+                    $action->setRelation('plants', $action->plants->merge(
                         Plant::findMany($action->data['plants'])
-                    )->unique();
+                    )->unique());
                 }
 
                 return $action;

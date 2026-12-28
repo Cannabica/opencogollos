@@ -16,18 +16,18 @@ class ActionInputCommand extends Command
     public function handle()
     {
         try {
-            $message = $this->getUpdate()->getMessage();
-            if (! $message) {
+            $message = $this->getUpdate()->message;
+            if (! $message || ! $message->from) {
                 return;
             }
 
-            $telegramUserId = $message->getFrom()->getId();
+            $telegramUserId = (int) $message->from->id;
             $association = $this->checkTelegramAssociation($telegramUserId);
             if (! $association) {
                 return;
             }
 
-            $text = (string) ($message->getText() ?? '');
+            $text = (string) ($message->text ?? '');
             app(TelegramActionFlowService::class)->handleText($message, (int) $association->tenant_id, $text);
         } catch (\Throwable $e) {
             Log::error('ActionInputCommand error: '.$e->getMessage());

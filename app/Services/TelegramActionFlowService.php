@@ -155,7 +155,7 @@ class TelegramActionFlowService
                     $session['page'] = 0;
                     $this->saveSession($userId, $session);
                     $view = $this->indoorMenu($tenantId, $session);
-                    $this->answer($callbackQuery, self::TYPE_NAMES[$typeId] ?? 'Acción');
+                    $this->answer($callbackQuery, self::TYPE_NAMES[$typeId]);
                     $this->edit($chatId, $messageId, $view['text'], $view['keyboard']);
 
                     return;

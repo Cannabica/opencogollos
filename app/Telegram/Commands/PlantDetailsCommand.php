@@ -175,10 +175,10 @@ class PlantDetailsCommand extends Command
             $seedLine = '🌱 <b>Semilla:</b> '.e($plant->seedType->name);
             $seedParts = [];
             if ($plant->seedType->ratio_thc) {
-                $seedParts[] = 'THC '.htmlspecialchars($plant->seedType->ratio_thc).'%';
+                $seedParts[] = 'THC '.ActionText::number($plant->seedType->ratio_thc).'%';
             }
             if ($plant->seedType->ratio_cbd) {
-                $seedParts[] = 'CBD '.htmlspecialchars($plant->seedType->ratio_cbd).'%';
+                $seedParts[] = 'CBD '.ActionText::number($plant->seedType->ratio_cbd).'%';
             }
             if ($plant->seedType->flowering_time) {
                 $seedParts[] = 'Floración '.ActionText::number($plant->seedType->flowering_time).' sem.';

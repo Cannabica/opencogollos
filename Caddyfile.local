@@ -21,5 +21,11 @@
     rewrite @tenant /storage/{re.tenant.2}
 
     file_server
-    php_fastcgi php:9000
+    # Dial tolerante: si el DNS interno de Docker tarda, reintenta en vez de contestar 502
+    # (síntoma: desplegables searchable vacíos en /livewire/update).
+    php_fastcgi php:9000 {
+        dial_timeout 10s
+        lb_try_duration 20s
+        lb_try_interval 500ms
+    }
 }

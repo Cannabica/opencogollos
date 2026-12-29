@@ -1,11 +1,15 @@
 <x-filament-panels::page>
     <div class="max-w-4xl mx-auto space-y-6">
 
-        {{-- Hero Image --}}
-        @if($image)
+        {{-- Hero: imagen propia del tutorial o portada procedural (SVG por slug) --}}
+        @if($image || $svg)
             <div class="w-full rounded-xl overflow-hidden shadow-sm relative group" style="aspect-ratio: 2/1;">
-                <img src="{{ $image }}" alt="{{ $this->getTitle() }}"
-                    class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+                @if($image)
+                    <img src="{{ $image }}" alt="{{ $this->getTitle() }}"
+                        class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+                @else
+                    <div class="w-full h-full [&>svg]:w-full [&>svg]:h-full [&>svg]:block">{!! $svg !!}</div>
+                @endif
                 <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end">
                     <h1 class="text-3xl md:text-4xl font-bold text-white p-6 drop-shadow-md">
                         {{ $this->getTitle() }}

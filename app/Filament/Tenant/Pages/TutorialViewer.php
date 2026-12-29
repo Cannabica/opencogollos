@@ -2,6 +2,7 @@
 
 namespace App\Filament\Tenant\Pages;
 
+use App\Support\Pwa\TutorialCover;
 use Filament\Pages\Page;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
@@ -60,12 +61,17 @@ class TutorialViewer extends Page
             }
         }
 
+        // Sin imagen propia: portada procedural (ilustración B), determinística por slug.
+        // Reemplaza al placeholder viejo (491 KB que duplicaban una captura).
         if ($this->image === null) {
-            $this->image = asset('images/tutorials/placeholder.png');
+            $this->svg = TutorialCover::svg($slug);
         }
     }
 
     public $image;
+
+    /** SVG de la portada procedural (null si el tutorial tiene imagen propia). */
+    public $svg;
 
     /**
      * Parametrización de los tutoriales (épica open-core, WS4 · T4.6).

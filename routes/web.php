@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\ManifestController;
+use App\Http\Controllers\OfflineController;
 use App\Http\Controllers\PostponeProductReminderController;
+use App\Http\Controllers\ServiceWorkerController;
 use App\Http\Controllers\StorageController;
 use Illuminate\Support\Facades\Route;
 
@@ -36,6 +38,13 @@ Route::get('/dashboard', function () {
 // Manifest de la PWA. El nombre sale de config('app.name') (el default del repo
 // es el nombre del producto; la instalación muestra el suyo vía APP_NAME).
 Route::get('/manifest.json', ManifestController::class)->name('manifest');
+
+// Service worker de la PWA (Fase 2). En la raíz y con sin middleware de sesión: el
+// navegador lo pide en cada revisión y tiene que poder cachear la pantalla offline.
+Route::get('/sw.js', ServiceWorkerController::class)->name('service-worker')->withoutMiddleware(['web']);
+
+// Pantalla offline: la sirve el service worker cuando no hay red.
+Route::get('/offline', OfflineController::class)->name('offline');
 
 // Protected storage files - auth + tenant ownership check
 Route::get('/storage/{path}', [StorageController::class, 'show'])

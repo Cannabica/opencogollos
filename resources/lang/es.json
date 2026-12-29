@@ -210,6 +210,11 @@
     "From the browser menu (⋮) choose \"Install app\" or \"Add to home screen\".":"Desde el menú del navegador (⋮) elegí \"Instalar app\" o \"Agregar a la pantalla principal\".",
     "You already have it installed: it's the icon on your home screen.":"Ya la tenés instalada: es el ícono en tu pantalla principal.",
     "Learn how":"Cómo se hace",
-    "How to install the app":"Cómo instalar la app"
+    "How to install the app":"Cómo instalar la app",
+    "Offline":"Sin conexión",
+    "You are offline":"Estás sin conexión",
+    "We could not reach the server. When the connection comes back, try again.":"No pudimos conectarnos con el servidor. Cuando vuelva la señal, probá de nuevo.",
+    "Retry":"Reintentar",
+    "Offline — changes will not be saved":"Sin conexión — los cambios no se van a guardar"
 
 }

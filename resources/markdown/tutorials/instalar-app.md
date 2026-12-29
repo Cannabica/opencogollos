@@ -1,8 +1,8 @@
 # Cómo instalar la app
 
-{{ plataforma }} se puede usar como una app más del celular: queda un ícono en la pantalla
-principal, abre en pantalla completa sin la barra del navegador y guarda la sesión iniciada.
-Se instala desde el mismo navegador, sin tienda de apps.
+Desde {{ plataforma }} la app se puede instalar en el celular como una app más: queda un ícono
+en la pantalla principal, abre en pantalla completa sin la barra del navegador y guarda la
+sesión iniciada. Se instala desde el mismo navegador, sin tienda de apps.
 
 ## Android (Chrome)
 

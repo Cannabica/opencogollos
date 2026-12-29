@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Support\Pwa;
+
+/**
+ * Genera el service worker de la PWA (Fase 2 de la entrega Mobile/PWA).
+ *
+ * Se sirve por ruta Laravel (`GET /sw.js`) y no como archivo estático de `public/`:
+ * así la lista de assets a precachear sale del `public/build/manifest.json` real de
+ * la instalación (Vite cambia los hashes en cada build y un sw.js a mano quedaría
+ * desinflado), se puede testear con PHPUnit y no hace falta copiarlo al volumen de
+ * QA.
+ *
+ * Estrategias:
+ *  - Navegación (HTML): network-first; si no hay red devuelve la última copia de esa
+ *    URL o, si nunca se visitó, la pantalla `/offline`.
+ *  - Assets del mismo origen: cache-first con revalidación en segundo plano.
+ *  - Nunca toca POST ni rutas `/livewire/*` (el panel es Livewire: cachear esos
+ *    requests dejaría la UI congelada).
+ *  - La versión del caché incluye el hash del build: al cambiar los assets, el
+ *    worker nuevo borra los cachés viejos.
+ */
+class ServiceWorker
+{
+    /** Pantalla de fallback (siempre en caché). */
+    public const OFFLINE_URL = '/offline';
+
+    /**
+     * URLs que se precachean en la instalación del worker.
+     *
+     * @return list<string>
+     */
+    public static function precache(): array
+    {
+        $urls = [
+            self::OFFLINE_URL,
+            '/manifest.json',
+            '/android-icon-192x192.png',
+            '/android-icon-512x512.png',
+            '/android-icon-512x512-maskable.png',
+            '/apple-icon-180x180.png',
+        ];
+
+        $manifestPath = public_path('build/manifest.json');
+        if (is_file($manifestPath)) {
+            $manifest = json_decode((string) file_get_contents($manifestPath), true);
+            if (is_array($manifest)) {
+                foreach ($manifest as $entry) {
+                    if (is_array($entry) && isset($entry['file']) && is_string($entry['file'])) {
+                        $urls[] = '/build/' . ltrim($entry['file'], '/');
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($urls));
+    }
+
+    /** Versión del caché: cambia con los assets del build. */
+    public static function version(): string
+    {
+        return substr(md5(implode('|', self::precache())), 0, 12);
+    }
+
+    public static function script(): string
+    {
+        $version = self::version();
+        $precache = json_encode(self::precache(), JSON_UNESCAPED_SLASHES);
+        $offline = self::OFFLINE_URL;
+
+        return <<<JS
+/* Service worker de la PWA — generado por App\\Support\\Pwa\\ServiceWorker. */
+const VERSION = '{$version}';
+const CACHE = 'oi-' + VERSION;
+const OFFLINE_URL = '{$offline}';
+const PRECACHE = {$precache};
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(
+        caches.open(CACHE)
+            .then((cache) => cache.addAll(PRECACHE))
+            .then(() => self.skipWaiting())
+    );
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches.keys()
+            .then((keys) => Promise.all(
+                keys.filter((k) => k !== CACHE && !k.endsWith(VERSION)).map((k) => caches.delete(k))
+            ))
+            .then(() => self.clients.claim())
+    );
+});
+
+self.addEventListener('message', (event) => {
+    if (event.data === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
+});
+
+self.addEventListener('fetch', (event) => {
+    const req = event.request;
+
+    // POST (formularios, /livewire/update) y otros métodos: a la red, sin pasar por caché.
+    if (req.method !== 'GET') {
+        return;
+    }
+
+    const url = new URL(req.url);
+    if (url.origin !== self.location.origin) {
+        return;
+    }
+    if (url.pathname.startsWith('/livewire') || url.pathname === '/sw.js') {
+        return;
+    }
+
+    // Navegación: red primero; si falla, la última copia de esa página o la pantalla offline.
+    if (req.mode === 'navigate') {
+        event.respondWith(
+            fetch(req)
+                .then((res) => {
+                    const copia = res.clone();
+                    caches.open(CACHE).then((cache) => cache.put(url.pathname, copia));
+                    return res;
+                })
+                .catch(() => caches.open(CACHE).then((cache) => cache.match(url.pathname)
+                    .then((guardada) => guardada || cache.match(OFFLINE_URL))))
+                .then((res) => res || Response.error())
+        );
+        return;
+    }
+
+    // Assets: lo que está en caché sale al toque y se revalida en segundo plano.
+    event.respondWith(
+        caches.open(CACHE).then((cache) => cache.match(req).then((guardada) => {
+            const red = fetch(req).then((res) => {
+                if (res && res.ok) {
+                    cache.put(req, res.clone());
+                }
+                return res;
+            }).catch(() => null);
+
+            return guardada || red.then((res) => res || Response.error());
+        }))
+    );
+});
+JS;
+    }
+}

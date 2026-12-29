@@ -77,5 +77,11 @@ class AppServiceProvider extends ServiceProvider
             fn () => view('filament.manifest-link'),
         );
 
+        // PWA (Fase 2): registro del service worker + barra de «sin conexión».
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::HEAD_END,
+            fn () => view('filament.pwa-runtime'),
+        );
+
     }
 }

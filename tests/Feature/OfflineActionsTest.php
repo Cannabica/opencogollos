@@ -237,7 +237,8 @@ class OfflineActionsTest extends TestCase
     {
         $html = (string) $this->get('/offline/accion')->assertOk()->getContent();
 
-        $this->assertStringContainsString('Cargar una acción sin conexión', $html);
+        $this->assertStringContainsString('Crear Acción', $html);
+        $this->assertStringContainsString('Guardar y crear otro', $html);
         $this->assertStringContainsString('oi_acciones_pendientes', $html);
         $this->assertStringContainsString('/offline/acciones', $html);
         // Sin build ni Livewire: tiene que dibujarse con red cero.
@@ -245,19 +246,22 @@ class OfflineActionsTest extends TestCase
         $this->assertStringNotContainsString('livewire', strtolower($html));
     }
 
-    public function test_la_pantalla_de_sin_conexion_ofrece_cargar_una_accion(): void
+    public function test_la_pantalla_de_sin_conexion_lleva_a_crear_accion(): void
     {
         $html = (string) $this->get('/offline')->assertOk()->getContent();
 
-        $this->assertStringContainsString('/offline/accion', $html);
+        $this->assertStringContainsString('/tenant/actions/create', $html);
     }
 
-    public function test_el_service_worker_precachea_el_formulario_de_accion_sin_conexion(): void
+    public function test_el_service_worker_precachea_el_formulario_y_lo_sirve_en_la_misma_url(): void
     {
         Cache::flush();
         $js = (string) $this->get('/sw.js')->assertOk()->getContent();
 
         $this->assertStringContainsString('"/offline/accion"', $js);
+        // Sin red, «Crear Acción» (la URL de siempre) abre el formulario que anda offline:
+        // el usuario no tiene que ir a otra pantalla.
+        $this->assertStringContainsString("'/tenant/actions/create': OFFLINE_ACTION_URL", $js);
     }
 
     public function test_el_panel_lleva_la_cola_de_acciones_sin_conexion(): void

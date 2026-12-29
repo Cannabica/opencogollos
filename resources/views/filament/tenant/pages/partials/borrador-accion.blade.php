@@ -40,7 +40,7 @@
            margin:0 0 1rem;padding:.625rem .875rem;border-radius:.75rem;
            background:#fff7e6;border:1px solid #b7791f;color:#744210;font-size:.875rem;line-height:1.35;">
     <span id="oi-borrador-sincola-texto">{{ __('Offline — save it to send when the connection comes back') }}</span>
-    <a href="/offline/accion"
+    <a href="/tenant/actions/create"
         style="min-height:36px;display:inline-flex;align-items:center;padding:.375rem .75rem;border-radius:.5rem;
                border:1px solid #b7791f;background:#fff;color:#744210;font-weight:600;font-size:.8125rem;text-decoration:none;">
         {{ __('Offline form') }}

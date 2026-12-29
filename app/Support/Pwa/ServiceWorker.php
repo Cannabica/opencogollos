@@ -85,12 +85,18 @@ class ServiceWorker
         $version = self::version();
         $precache = json_encode(self::precache(), JSON_UNESCAPED_SLASHES);
         $offline = self::OFFLINE_URL;
+        $offlineAccion = self::OFFLINE_ACTION_URL;
 
         return <<<JS
 /* Service worker de la PWA — generado por App\\Support\\Pwa\\ServiceWorker. */
 const VERSION = '{$version}';
 const CACHE = 'oi-' + VERSION;
 const OFFLINE_URL = '{$offline}';
+const OFFLINE_ACTION_URL = '{$offlineAccion}';
+// Pantallas que sin red se sirven con una vista propia en la MISMA URL: «Crear Acción»
+// se puede cargar sin señal con el formulario precacheado (arma todo en el celular y
+// deja la acción en cola; ver OfflineActionsController). El usuario no cambia de sitio.
+const RUTAS_OFFLINE = { '/tenant/actions/create': OFFLINE_ACTION_URL };
 const PRECACHE = {$precache};
 
 self.addEventListener('install', (event) => {
@@ -172,7 +178,8 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Navegación: red primero; si falla, la última copia de esa página o la pantalla offline.
+    // Navegación: red primero; si falla, la vista offline de esa ruta (si la tiene), la
+    // última copia de esa página o la pantalla offline.
     if (req.mode === 'navigate') {
         event.respondWith(
             fetch(req)
@@ -181,8 +188,13 @@ self.addEventListener('fetch', (event) => {
                     caches.open(CACHE).then((cache) => cache.put(url.pathname, copia));
                     return res;
                 })
-                .catch(() => caches.open(CACHE).then((cache) => cache.match(url.pathname)
-                    .then((guardada) => guardada || cache.match(OFFLINE_URL))))
+                .catch(() => caches.open(CACHE).then((cache) => {
+                    const especial = RUTAS_OFFLINE[url.pathname];
+                    const propia = especial ? cache.match(especial) : Promise.resolve();
+                    return propia
+                        .then((res) => res || cache.match(url.pathname))
+                        .then((res) => res || cache.match(OFFLINE_URL));
+                }))
                 .then((res) => res || Response.error())
         );
         return;

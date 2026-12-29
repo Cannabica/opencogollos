@@ -47,16 +47,7 @@
         barra.id = BARRA_ID;
         barra.setAttribute('role', 'status');
         barra.setAttribute('aria-live', 'polite');
-        var texto = document.createElement('span');
-        texto.textContent = TEXTO;
-        barra.appendChild(texto);
-        // Sin señal se puede seguir cargando una acción: el formulario offline queda
-        // precacheado y manda la cola cuando vuelva la red.
-        var enlace = document.createElement('a');
-        enlace.href = '/offline/accion';
-        enlace.textContent = '{{ __('Offline form') }}';
-        enlace.style.cssText = 'margin-left:.5rem;color:inherit;font-weight:700;text-decoration:underline;white-space:nowrap';
-        barra.appendChild(enlace);
+        barra.textContent = TEXTO;
         document.body.appendChild(barra);
     }
 

@@ -13,15 +13,26 @@
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+            padding: 0 0 calc(1.5rem + env(safe-area-inset-bottom));
             background: #F6FAFE;
             color: #0F172A;
             font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
             line-height: 1.4;
         }
-        main { max-width: 30rem; margin: 0 auto; }
-        h1 { margin: 0 0 .25rem; font-size: 1.25rem; line-height: 1.25; }
+        main { max-width: 34rem; margin: 0 auto; padding: 1rem; }
+        .cabecera { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+        .cabecera .marca { width: 2.25rem; height: 2.25rem; border-radius: .625rem; background: #2369B5; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: .875rem; flex: none; }
+        h1 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
+        main > h2 { font-size: .9375rem; margin: 1.25rem 0 .5rem; }
         p.ayuda { margin: 0 0 1rem; font-size: .875rem; color: #4b5563; }
+        .subtitulo { margin: 0; font-size: .8125rem; color: #4b5563; }
+        .paso { display: flex; gap: .625rem; align-items: flex-start; margin-bottom: .875rem; }
+        .paso .num { width: 1.75rem; height: 1.75rem; border-radius: 9999px; border: 2px solid #2369B5; color: #2369B5; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .75rem; flex: none; }
+        .paso h2 { margin: 0; font-size: 1rem; }
+        .paso p { margin: .125rem 0 0; font-size: .8125rem; color: #4b5563; }
+        .seccion { border: 1px solid #dbe3ec; border-radius: .75rem; padding: .875rem; margin-bottom: .875rem; background: #fff; }
+        .acciones { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+        a.cancelar { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border-radius: .5rem; border: 1px solid #94a3b8; color: #334155; text-decoration: none; font-weight: 600; font-size: .9375rem; }
         .campo { margin-bottom: .875rem; }
         label, .etiqueta { display: block; font-size: .875rem; font-weight: 600; margin-bottom: .3rem; }
         input[type="date"], input[type="number"], input[type="text"], select, textarea {
@@ -78,8 +89,10 @@
         a.volver { display: inline-block; margin-top: 1.25rem; color: #2369B5; font-size: .875rem; }
         @media (prefers-color-scheme: dark) {
             body { background: #0F172A; color: #F8FAFC; }
-            p.ayuda, .item .meta { color: #CBD5E1; }
-            input, select, textarea, .plantas, .item { background: #111C2E; border-color: #334155; color: #F8FAFC; }
+            p.ayuda, .item .meta, .subtitulo, .paso p { color: #CBD5E1; }
+            input, select, textarea, .plantas, .item, .seccion { background: #111C2E; border-color: #334155; color: #F8FAFC; }
+            a.cancelar { color: #CBD5E1; border-color: #475569; }
+            .paso .num { border-color: #5E9CE6; color: #8EBAEE; }
             button { background: #5E9CE6; color: #0B1220; }
             button:hover { background: #8EBAEE; }
             button.secundario { color: #8EBAEE; border-color: #5E9CE6; background: transparent; }
@@ -93,8 +106,13 @@
 </head>
 <body>
 <main role="main">
-    <h1>Cargar una acción sin conexión</h1>
-    <p class="ayuda">Cargá lo que estás haciendo en el galpón igual que en la app: queda guardado en el celular y se sube solo cuando vuelva la señal (o cuando lo pidas con «Enviar ahora»).</p>
+    <div class="cabecera">
+        <span class="marca" aria-hidden="true">{{ mb_substr(config('platform.brand_name') ?: config('app.name'), 0, 1) }}</span>
+        <div>
+            <h1>Crear Acción</h1>
+            <p class="subtitulo">Sin conexión — lo que cargues queda en el celular y se sube solo cuando vuelva la señal.</p>
+        </div>
+    </div>
 
     <div id="sin-catalogo" class="cartel aviso oculto">
         Todavía no bajamos tus lugares y plantas a este celular. Abrí la app con conexión una vez (con eso alcanza) y volvé a intentar.
@@ -102,26 +120,55 @@
     <div id="resumen-envio" class="cartel oculto" role="status" aria-live="polite"></div>
 
     <form id="form-accion" novalidate>
-        <div class="campo">
-            <label for="fecha">Fecha</label>
-            <input type="date" id="fecha" required>
+        <div class="seccion">
+            <div class="paso">
+                <span class="num">01</span>
+                <div>
+                    <h2>Datos básicos</h2>
+                    <p>Seleccioná la fecha y las plantas a las que querés crear un registro</p>
+                </div>
+            </div>
+
+            <div class="campo">
+                <label for="fecha">Fecha</label>
+                <input type="date" id="fecha" required>
+            </div>
+
+            <div class="campo">
+                <label for="indoor">Lugar</label>
+                <select id="indoor" required></select>
+            </div>
+
+            <div class="campo">
+                <span class="etiqueta">Plantas</span>
+                <div id="plantas" class="plantas"></div>
+                <button type="button" id="todas" class="secundario chico" style="margin-top:.4rem">Seleccionar todas</button>
+            </div>
         </div>
 
-        <div class="campo">
-            <label for="indoor">Lugar (indoor)</label>
-            <select id="indoor" required></select>
+        <div class="seccion">
+            <div class="paso">
+                <span class="num">02</span>
+                <div>
+                    <h2>Tipo de acción</h2>
+                    <p>Seleccioná el tipo de acción que vas a registrar en la planta</p>
+                </div>
+            </div>
+
+            <div class="campo">
+                <label for="tipo">Tipo de acción</label>
+                <select id="tipo" required></select>
+            </div>
         </div>
 
-        <div class="campo">
-            <span class="etiqueta">Plantas</span>
-            <div id="plantas" class="plantas"></div>
-            <button type="button" id="todas" class="secundario chico" style="margin-top:.4rem">Seleccionar todas</button>
-        </div>
-
-        <div class="campo">
-            <label for="tipo">Tipo de acción</label>
-            <select id="tipo" required></select>
-        </div>
+        <div class="seccion" id="seccion-datos">
+            <div class="paso">
+                <span class="num">03</span>
+                <div>
+                    <h2>Datos de la acción</h2>
+                    <p>Completá los campos del tipo de acción elegido</p>
+                </div>
+            </div>
 
         <div id="campos-riego" class="oculto">
             <div class="campo">
@@ -191,10 +238,15 @@
                 <select id="estado-nuevo"></select>
             </div>
         </div>
+        </div>
 
         <div id="error-form" class="cartel error oculto" role="alert"></div>
 
-        <button type="submit" id="guardar">Guardar en el celular</button>
+        <div class="acciones">
+            <button type="submit" id="guardar">Guardar</button>
+            <button type="button" id="guardar-otro" class="secundario">Guardar y crear otro</button>
+            <a class="cancelar" href="/tenant/actions">Cancelar</a>
+        </div>
     </form>
 
     <h2 id="titulo-cola" class="oculto">Esperando conexión</h2>
@@ -202,8 +254,6 @@
 
     <h2 id="titulo-rechazadas" class="oculto">No se pudieron subir</h2>
     <div id="rechazadas"></div>
-
-    <a class="volver" href="/tenant">Ir al panel</a>
 </main>
 
 @include('pwa.offline-queue')
@@ -317,6 +367,7 @@
             $('campos-' + k).classList.toggle('oculto', String(t) !== String({ riego: 1, poda: 2, producto: 3, trasplante: 4, observacion: 5, muerte: 6, estado: 7 }[k]));
         });
         $('riego-valor-label').textContent = $('riego-tipo').value === 'timer' ? 'Minutos' : 'Litros';
+        $('seccion-datos').classList.toggle('oculto', !t);
     }
 
     function plantasElegidas() {
@@ -458,8 +509,17 @@
         cajas.forEach(function (c) { c.checked = marcar; });
     });
 
-    $('form-accion').addEventListener('submit', function (ev) {
-        ev.preventDefault();
+    function limpiarFormulario() {
+        $('form-accion').reset();
+        $('fecha').value = hoy();
+        $('indoor').value = '';
+        $('tipo').value = '';
+        $('prod-recordatorio').value = 'none';
+        dibujarPlantas();
+        dibujarCamposPorTipo();
+    }
+
+    function guardar(seguirCargando) {
         limpiarError();
         if (!catalogo) {
             return;
@@ -471,17 +531,22 @@
         }
         Q.encolar(armado.datos, armado.resumen);
         cartel(navigator.onLine
-            ? 'Guardada en el celular. Se manda ahora mismo…'
+            ? 'Guardada. Se está enviando al servidor…'
             : 'Guardada en el celular. Se sube sola cuando vuelva la señal.', 'aviso');
-        $('form-accion').reset();
-        $('fecha').value = hoy();
-        $('indoor').value = '';
-        $('tipo').value = '';
-        $('prod-recordatorio').value = 'none';
-        dibujarPlantas();
-        dibujarCamposPorTipo();
+        if (!seguirCargando) {
+            limpiarFormulario();
+        }
         dibujarCola();
         Q.enviar();
+    }
+
+    $('form-accion').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        guardar(false);
+    });
+
+    $('guardar-otro').addEventListener('click', function () {
+        guardar(true);
     });
 
     window.addEventListener('oi-offline-catalogo', dibujarCatalogo);

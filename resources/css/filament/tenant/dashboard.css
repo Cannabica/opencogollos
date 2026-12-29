@@ -3098,7 +3098,8 @@ input[type="checkbox"].fi-checkbox-input:checked::after {
         align-items: center;
     }
 
-    .fi-sidebar .fi-sidebar-item-btn {
+    .fi-sidebar .fi-sidebar-item-btn,
+    .fi-sidebar .fi-sidebar-item-button {
         min-height: 44px;
     }
 }

@@ -3,7 +3,9 @@
 
         {{-- Hero: imagen propia del tutorial o portada procedural (SVG por slug) --}}
         @if($image || $svg)
-            <div class="w-full rounded-xl overflow-hidden shadow-sm relative group" style="aspect-ratio: 2/1;">
+            {{-- La portada procedural es 320×180 (16:9): el hero toma esa proporción para que
+                 llene todo el ancho sin marco; la imagen propia sí va a 2:1 con object-cover. --}}
+            <div class="w-full rounded-xl overflow-hidden shadow-sm relative group" style="aspect-ratio: {{ $image ? '2/1' : '16/9' }};">
                 @if($image)
                     <img src="{{ $image }}" alt="{{ $this->getTitle() }}"
                         class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">

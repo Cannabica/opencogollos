@@ -19,8 +19,30 @@ namespace App\Support\Pwa;
  */
 class TutorialCover
 {
-    /** Paleta de marca: verdes del panel + los dos azules. */
-    private const PALETTE = ['#65CDAF', '#2369B5', '#8EBAEE', '#52A78C'];
+    /**
+     * Paleta de marca en dos variantes: en claro las hojas van más oscuras para
+     * contrastar con el fondo (#F2F7FC) y en oscuro más luminosas sobre #111827.
+     * Se eligen por clase (`tc-leaf-N`) para que el tema lo resuelva el CSS con
+     * `prefers-color-scheme`, sin duplicar la escena.
+     */
+    private const PALETA_CLARA = ['#2E9E7E', '#2369B5', '#3F7FC0', '#1E7A63'];
+
+    private const PALETA_OSCURA = ['#65CDAF', '#5E9CE6', '#8EBAEE', '#52A78C'];
+
+    /** Reglas de las hojas para los dos temas (va dentro del <style> del SVG). */
+    private static function reglasHojas(): string
+    {
+        $claro = '';
+        $oscuro = '';
+        foreach (self::PALETA_CLARA as $i => $color) {
+            $claro .= sprintf("\n    .tc-leaf-%d { fill: %s; }", $i, $color);
+        }
+        foreach (self::PALETA_OSCURA as $i => $color) {
+            $oscuro .= sprintf("\n      .tc-leaf-%d { fill: %s; }", $i, $color);
+        }
+
+        return $claro . "\n    @media (prefers-color-scheme: dark) {" . $oscuro . "\n    }";
+    }
 
     public static function svg(string $slug): string
     {
@@ -49,17 +71,19 @@ class TutorialCover
             $alto = $rand(12, 26);
             $rot = $rand(-30, 30);
             $escala = $rand(78, 124) / 100;
-            $color = self::PALETTE[($i + $rand(0, 3)) % 4];
+            $icolor = ($i + $rand(0, 3)) % 4;
 
             $bases .= sprintf(
                 '<path d="M%d %d L%d %d" class="tc-stem" />',
                 $x, $groundY, $x, $groundY - $alto,
             );
             $hojas .= sprintf(
-                '<g transform="translate(%d %d) rotate(%d) scale(%.2f)"><path d="M0 0 C-13 -11 -14 -32 0 -46 C14 -32 13 -11 0 0 Z" fill="%s" class="tc-leaf" /></g>',
-                $x, $groundY - $alto, $rot, $escala, $color,
+                '<g transform="translate(%d %d) rotate(%d) scale(%.2f)"><path d="M0 0 C-13 -11 -14 -32 0 -46 C14 -32 13 -11 0 0 Z" class="tc-leaf tc-leaf-%d" /></g>',
+                $x, $groundY - $alto, $rot, $escala, $icolor,
             );
         }
+
+        $reglasHojas = self::reglasHojas();
 
         return <<<SVG
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" aria-hidden="true" focusable="false">
@@ -74,6 +98,7 @@ class TutorialCover
       .tc-ground { stroke: #2C5B46; }
       .tc-stem { stroke: #4FB79A; }
     }
+    {$reglasHojas}
   </style>
   <rect x="0" y="0" width="320" height="180" rx="14" class="tc-bg" />
   {$sun}
@@ -100,7 +125,7 @@ SVG;
             return $min + (($seed >> 7) % ($max - $min + 1));
         };
 
-        $color = self::PALETTE[$rand(0, 3)];
+        $icolor = $rand(0, 3);
         $lado = $rand(0, 1) === 0 ? -1 : 1;
         $x = 32 + $lado * $rand(3, 8);
         $rot = $lado * $rand(6, 20);
@@ -108,6 +133,7 @@ SVG;
         $sunX = $lado === 1 ? $rand(10, 18) : $rand(46, 54);
         $sunY = $rand(10, 18);
         $tierra = $rand(44, 48);
+        $reglasHojas = self::reglasHojas();
 
         return <<<SVG
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" focusable="false">
@@ -120,12 +146,13 @@ SVG;
       .tc-sun { fill: #1E3A5F; }
       .tc-ground { stroke: #2C5B46; }
     }
+    {$reglasHojas}
   </style>
   <rect x="0" y="0" width="64" height="64" rx="12" class="tc-bg" />
   <circle cx="{$sunX}" cy="{$sunY}" r="7" class="tc-sun" />
   <path d="M4 {$tierra} Q32 {$tierra} 60 {$tierra}" fill="none" stroke-width="3" stroke-linecap="round" class="tc-ground" />
   <g transform="translate({$x} {$tierra}) rotate({$rot}) scale({$escala})">
-    <path d="M0 0 C-13 -11 -14 -32 0 -46 C14 -32 13 -11 0 0 Z" fill="{$color}" />
+    <path d="M0 0 C-13 -11 -14 -32 0 -46 C14 -32 13 -11 0 0 Z" class="tc-leaf tc-leaf-{$icolor}" />
   </g>
 </svg>
 SVG;

@@ -1,7 +1,7 @@
 {{--
     Runtime de la PWA en el panel (Fase 2):
       - Registra el service worker (`GET /sw.js`, scope `/`).
-      - Muestra una barra fija «Sin conexión — los cambios no se van a guardar» cuando el
+      - Muestra una barra fija «Sin conexión — esperando reconexión para actualizar datos» cuando el
         navegador pierde la red o cuando falla un POST a /livewire (el panel es Livewire:
         el submit no llega y sin aviso el usuario cree que guardó).
     Los estilos de la barra van inline en un <style> creado por el script para que la barra

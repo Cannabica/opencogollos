@@ -67,13 +67,14 @@ def main() -> int:
 
     with sync_playwright() as p:
         browser, context, page = nueva_sesion(p, argumentos)
+        errores_pagina: list[str] = []
+        page.on("pageerror", lambda e: errores_pagina.append(str(e)[:160]))
         filas = []
         for nombre, ruta, necesita_sesion, principal in RUTAS:
             if necesita_sesion and sin_sesion:
                 r.skip(f"{nombre}", "sin sesión: pedir --cookie o OI_E2E_COOKIE")
                 continue
-            errores = []
-            page.on("pageerror", lambda e, errs=errores: errs.append(str(e)[:160]))
+            errores_pagina.clear()
             try:
                 resp = page.goto(f"{base}{ruta}", wait_until="domcontentloaded")
                 page.wait_for_timeout(1500)
@@ -81,6 +82,7 @@ def main() -> int:
                 r.check(f"{nombre}: carga la pantalla", False, str(e)[:160])
                 continue
             status = resp.status if resp else 0
+            errores = list(errores_pagina)
             # Los detalles atados a datos de prueba pueden no existir en otra instalación.
             if status == 404 and not principal:
                 r.skip(f"{nombre}", f"la ruta {ruta} respondió 404 (datos de prueba ausentes)")
@@ -116,7 +118,6 @@ def main() -> int:
             if peso:
                 r.check("dashboard: peso < 500 KB a 390×844", peso["kb"] < 500, peso["kb"])
             r.captura(page, nombre, argumentos)
-            errores.clear()
         r.evidencia["rutas"] = filas
         browser.close()
 

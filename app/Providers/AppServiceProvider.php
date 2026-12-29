@@ -37,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
         // request/job: se descarta entre requests (Octane) y entre jobs de un worker, así que el
         // tenant de un webhook no se filtra al siguiente. Ver App\Support\TenantContext.
         $this->app->scoped(TenantContext::class);
+
+        // Clima por código postal: una instancia por request para que el memo interno evite
+        // geocodificar/consultar dos veces el mismo CP cuando la pantalla pide varios datos.
+        $this->app->scoped(\App\Services\Weather\WeatherService::class);
     }
 
     /**

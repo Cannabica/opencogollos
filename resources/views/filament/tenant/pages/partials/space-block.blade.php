@@ -43,20 +43,73 @@
             </div>
 
             <div class="chips">
-                @if (!empty($indoor->lamps) && is_array($indoor->lamps))
-                    @foreach ($indoor->lamps as $lamp)
+                @if ($indoor->isOutdoor())
+                    <span class="chip">
+                        <x-icon name="heroicon-o-map-pin" class="w-3.5 h-3.5" />
+                        {{ $indoor->typeLabel() }}
+                    </span>
+                    @if ($indoor->sunExposureLabel() !== null)
                         <span class="chip">
-                            <x-icon name="heroicon-o-light-bulb" class="w-3.5 h-3.5" />
-                            {{ $lamp['power'] }}W {{ $lamp['technology'] ?? '' }}
+                            <x-icon name="heroicon-o-sun" class="w-3.5 h-3.5" />
+                            {{ $indoor->sunExposureLabel() }}
                         </span>
-                    @endforeach
+                    @endif
                 @else
-                    <span class="chip chip--apagado">Sin lámparas cargadas</span>
+                    @if (!empty($indoor->lamps) && is_array($indoor->lamps))
+                        @foreach ($indoor->lamps as $lamp)
+                            <span class="chip">
+                                <x-icon name="heroicon-o-light-bulb" class="w-3.5 h-3.5" />
+                                {{ $lamp['power'] }}W {{ $lamp['technology'] ?? '' }}
+                            </span>
+                        @endforeach
+                    @else
+                        <span class="chip chip--apagado">Sin lámparas cargadas</span>
+                    @endif
+                    @if ($indoor->width !== null || $indoor->large !== null)
+                        <span class="chip chip--apagado">
+                            {{ $indoor->width ?? '—' }} × {{ $indoor->large ?? '—' }} cm
+                        </span>
+                    @endif
                 @endif
-                <span class="chip chip--apagado">
-                    {{ $indoor->width ?? '—' }} × {{ $indoor->large ?? '—' }} cm
-                </span>
             </div>
+
+            {{-- Clima del lugar (sólo con código postal): chips sobrios en la línea del dashboard, sin emojis --}}
+            @if (!empty($space['clima']))
+                @php
+                    $clima = $space['clima'];
+                    $alertasClima = $clima['alerts'] ?? [];
+                    $lugarClima = trim((string) ($clima['place'] ?? ''));
+                    $hayLluvia = collect($alertasClima)->contains(fn ($alerta) => ($alerta['type'] ?? '') === 'rain');
+                @endphp
+                <div class="chips">
+                    <span class="chip">
+                        <x-icon name="heroicon-o-map-pin" class="w-3.5 h-3.5" />
+                        {{ $lugarClima !== '' ? $lugarClima : 'Código postal' }} · CP {{ $indoor->postal_code }}
+                    </span>
+                    <span class="chip chip--apagado">
+                        <x-icon name="heroicon-o-cloud" class="w-3.5 h-3.5" />
+                        {{ \App\Support\WeatherText::nowLine($clima) }}
+                    </span>
+                    <span class="chip chip--apagado">
+                        <x-icon name="heroicon-o-sun" class="w-3.5 h-3.5" />
+                        {{ \App\Support\WeatherText::sunLine($clima) }}
+                    </span>
+                </div>
+                @if ($alertasClima !== [])
+                    <div class="chips">
+                        @foreach ($alertasClima as $alerta)
+                            <span class="riego-badge {{ ($alerta['type'] ?? '') === 'rain' ? 'riego-badge--hoy' : 'riego-badge--sin_riego' }}">
+                                {{ $alerta['title'] }}: {{ $alerta['detail'] }}
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
+                @if (!$hayLluvia)
+                    <div class="chips">
+                        <span class="chip chip--apagado">Sin lluvia prevista en los próximos 3 días</span>
+                    </div>
+                @endif
+            @endif
         </div>
     </div>
 

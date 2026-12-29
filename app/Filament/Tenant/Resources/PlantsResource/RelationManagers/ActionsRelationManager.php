@@ -215,6 +215,8 @@ class ActionsRelationManager extends RelationManager
                                     return "Aplicación de producto para plántula" . ($observation ? " - $observation" : '');
                                 case 'plague':
                                     return "Aplicación antiplagas" . ($observation ? " - $observation" : '');
+                                case 'soap':
+                                    return "Lavado con jabón potásico" . ($observation ? " - $observation" : '');
                                 default:
                                     return "Aplicación de producto ($appType)";
                             }

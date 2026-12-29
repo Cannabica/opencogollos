@@ -52,6 +52,7 @@ return [
                 'observationdescription',
                 'registrar',
                 'actioninput',
+                'clima',
             ],
         ],
 
@@ -330,6 +331,7 @@ return [
         'observationdescription' => App\Telegram\Commands\ObservationDescriptionCommand::class,
         'registrar' => App\Telegram\Commands\RegisterActionCommand::class,
         'actioninput' => App\Telegram\Commands\ActionInputCommand::class,
+        'clima' => App\Telegram\Commands\WeatherCommand::class,
 
         // Comandos del bot de administración (superadmin)
         'admin_start' => App\Telegram\Admin\Commands\StartCommand::class,

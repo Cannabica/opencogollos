@@ -183,6 +183,7 @@ class SendDelayedProductNotification implements ShouldQueue
             $typeTranslation = match (strtolower($this->applicationType)) {
                 'flora' => 'Flora',
                 'plague' => 'Control de Plagas',
+                'soap' => 'Lavado con jabón potásico',
                 'plantula' => 'Etapa de Plántula',
                 default => 'Producto',
             };

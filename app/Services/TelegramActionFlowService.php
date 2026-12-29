@@ -10,6 +10,8 @@ use App\Models\Tenant;
 use App\Support\ActionText;
 use App\Support\PlantState;
 use App\Support\TelegramDate;
+use App\Support\WeatherText;
+use App\Services\Weather\WeatherService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Telegram\Bot\Keyboard\Keyboard;
@@ -47,6 +49,7 @@ class TelegramActionFlowService
         'flora' => '🌸 Floración',
         'plantula' => '🌱 Plántula',
         'plague' => '🛡️ Anti-plaga',
+        'soap' => '🧼 Lavado con jabón potásico',
         'other' => '🧪 Otro',
     ];
 
@@ -631,7 +634,7 @@ class TelegramActionFlowService
 
         return [
             'text' => "💧 <b>Riego</b> — ".e($indoor->name ?? 'Sin indoor')."\n"
-                .'🌱 '.$this->selectedLabel($count)."\n\n¿Cuánta agua?",
+                .'🌱 '.$this->selectedLabel($count)."\n\n¿Cuánta agua?".$this->weatherNote($indoor, 1),
             'keyboard' => $keyboard,
         ];
     }
@@ -682,7 +685,7 @@ class TelegramActionFlowService
 
         return [
             'text' => "🧪 <b>Aplicación de producto</b> — ".e($indoor->name ?? 'Sin indoor')."\n"
-                .'🌱 '.$this->selectedLabel(count($session['selected_plants'] ?? []))."\n\n¿Para qué es la aplicación?",
+                .'🌱 '.$this->selectedLabel(count($session['selected_plants'] ?? []))."\n\n¿Para qué es la aplicación?".$this->weatherNote($indoor, 3),
             'keyboard' => $keyboard,
         ];
     }
@@ -706,7 +709,7 @@ class TelegramActionFlowService
 
         return [
             'text' => "🪴 <b>Trasplante</b> — ".e($indoor->name ?? 'Sin indoor')."\n"
-                .'Maceta: <b>'.e($session['transplant_pot'] ?? '')."</b>\n\n¿Nueva capacidad?",
+                .'Maceta: <b>'.e($session['transplant_pot'] ?? '')."</b>\n\n¿Nueva capacidad?".$this->weatherNote($indoor, 4),
             'keyboard' => $keyboard,
         ];
     }
@@ -889,7 +892,7 @@ class TelegramActionFlowService
 
         return [
             'text' => "🪴 <b>Trasplante</b> — ".e($indoor->name ?? 'Sin indoor')."\n"
-                .'🌱 '.$this->selectedLabel(count($session['selected_plants'] ?? []))."\n\n¿Qué tipo de maceta?",
+                .'🌱 '.$this->selectedLabel(count($session['selected_plants'] ?? []))."\n\n¿Qué tipo de maceta?".$this->weatherNote($indoor, 4),
             'keyboard' => $keyboard,
         ];
     }
@@ -941,8 +944,8 @@ class TelegramActionFlowService
         $indoor = Indoor::where('tenant_id', $session['tenant_id'])->find($session['indoor_id']);
         $typeLabel = self::APPLICATION_OPTIONS[$session['application_type']] ?? 'Aplicación';
         $text = "🧪 <b>Aplicación — {$typeLabel}</b> — ".e($indoor->name ?? 'Sin indoor')."\n\n"
-            ."Escribí el producto o una nota (por ejemplo «BioBizz Bloom»).\n"
-            ."Si no querés agregar nada mandá /skip. Para cancelar: /cancelar.";
+            ."Escribí el producto o una nota (por ejemplo «BioBizz Bloom» o «lavado con jabón potásico»).\n"
+            ."Si no querés agregar nada mandá /skip. Para cancelar: /cancelar.".$this->weatherNote($indoor, 3);
 
         $this->send($chatId, $text, Keyboard::forceReply([
             'selective' => true,
@@ -1247,6 +1250,29 @@ class TelegramActionFlowService
     private function selectedLabel(int $count): string
     {
         return $count === 1 ? '1 planta seleccionada' : $count.' plantas seleccionadas';
+    }
+
+    /**
+     * Línea de clima + consejo para el paso que se está mostrando (sólo si el lugar
+     * tiene código postal y hay datos). Vacío si no aplica.
+     */
+    private function weatherNote(?Indoor $indoor, int $typeId): string
+    {
+        if ($indoor === null || empty($indoor->postal_code)) {
+            return '';
+        }
+
+        $clima = app(WeatherService::class)->forPostalCode($indoor->postal_code);
+        if ($clima === null) {
+            return '';
+        }
+
+        $lineas = WeatherText::actionAdvice($clima, $typeId);
+        if ($lineas === []) {
+            return '';
+        }
+
+        return "\n\n".implode("\n", array_map(fn (string $linea): string => e($linea), $lineas));
     }
 
     private function btn(string $text, string $callbackData)

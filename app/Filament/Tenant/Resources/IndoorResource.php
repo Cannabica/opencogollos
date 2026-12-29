@@ -22,6 +22,8 @@ use Filament\Forms\Components\Section;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Textarea;
+use App\Support\WeatherText;
+use App\Services\Weather\WeatherService;
 use Filament\Infolists\Components\Section as InfoSection;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
@@ -282,6 +284,68 @@ class IndoorResource extends Resource
                             ->visible(fn (?Indoor $record): bool => self::tieneMedidas($record)),
                     ]),
 
+                InfoSection::make(__('Clima'))
+                    ->visible(fn (?Indoor $record): bool => $record !== null && ! empty($record->postal_code))
+                    ->columns(['default' => 1, 'sm' => 2])
+                    ->schema([
+                        TextEntry::make('clima_ahora')
+                            ->label(__('Clima ahora'))
+                            ->icon('heroicon-o-cloud')
+                            ->state(function (?Indoor $record): string {
+                                $clima = self::climaDe($record);
+                                if ($clima === null) {
+                                    return __('No pudimos obtener el clima para este código postal.');
+                                }
+
+                                $lugar = ($clima['place'] ?? '') !== '' ? $clima['place'] : 'CP '.$record->postal_code;
+
+                                return $lugar.' · '.WeatherText::nowLine($clima);
+                            }),
+
+                        TextEntry::make('clima_sol')
+                            ->label(__('Sol y horas de luz'))
+                            ->icon('heroicon-o-sun')
+                            ->state(function (?Indoor $record): string {
+                                $clima = self::climaDe($record);
+                                if ($clima === null) {
+                                    return '—';
+                                }
+
+                                $linea = WeatherText::sunLine($clima);
+                                if ($record?->isOutdoor() && $record->sunExposureLabel() !== null) {
+                                    $linea .= ' · Exposición: '.$record->sunExposureLabel();
+                                }
+
+                                return $linea;
+                            })
+                            ->visible(fn (?Indoor $record): bool => self::climaDe($record) !== null),
+
+                        TextEntry::make('clima_alertas')
+                            ->label(__('Alertas'))
+                            ->icon('heroicon-o-exclamation-triangle')
+                            ->state(function (?Indoor $record): array|string {
+                                $clima = self::climaDe($record);
+                                if ($clima === null) {
+                                    return '—';
+                                }
+
+                                $lineas = WeatherText::alertLines($clima);
+
+                                return $lineas === [] ? __('Sin alertas para los próximos días') : $lineas;
+                            })
+                            ->listWithLineBreaks()
+                            ->visible(fn (?Indoor $record): bool => self::climaDe($record) !== null)
+                            ->columnSpanFull(),
+
+                        TextEntry::make('clima_dias')
+                            ->label(__('Próximos días'))
+                            ->icon('heroicon-o-calendar-days')
+                            ->state(fn (?Indoor $record): array => ($clima = self::climaDe($record)) !== null ? WeatherText::daysLines($clima) : [])
+                            ->listWithLineBreaks()
+                            ->visible(fn (?Indoor $record): bool => self::climaDe($record) !== null)
+                            ->columnSpanFull(),
+                    ]),
+
                 InfoSection::make(__('Equipamiento'))
                     ->visible(fn (?Indoor $record): bool => ! ($record?->isOutdoor() ?? false))
                     ->columns(['default' => 1, 'sm' => 2])
@@ -487,6 +551,16 @@ class IndoorResource extends Resource
             'outdoor' => 'success',
             default => 'gray',
         };
+    }
+
+    /** Clima del lugar según su código postal; null si no tiene CP o el servicio no responde. */
+    private static function climaDe(?Indoor $record): ?array
+    {
+        if ($record === null || empty($record->postal_code)) {
+            return null;
+        }
+
+        return app(WeatherService::class)->forPostalCode($record->postal_code);
     }
 
     private static function textoPlantas(?int $cantidad): string

@@ -196,6 +196,20 @@
     "Próximos días":"Próximos días",
     "No pudimos obtener el clima para este código postal.":"No pudimos obtener el clima para este código postal.",
     "Clima del lugar":"Clima del lugar",
-    "Clima y la acción":"Clima y la acción"
+    "Clima y la acción":"Clima y la acción",
+
+    "Crop log and tracking":"Registro y seguimiento de cultivos",
+    "Log action":"Registrar acción",
+    "Notifications":"Notificaciones",
+    "My plants":"Mis plantas",
+    "Install the app":"Instalá la app",
+    "Install":"Instalar",
+    "Not now":"Ahora no",
+    "Install this app on your phone":"Instalá esta app en tu celular",
+    "It opens like any other app, in full screen and with its own icon.":"Se abre como cualquier otra app, en pantalla completa y con su propio ícono.",
+    "From the browser menu (⋮) choose \"Install app\" or \"Add to home screen\".":"Desde el menú del navegador (⋮) elegí \"Instalar app\" o \"Agregar a la pantalla principal\".",
+    "You already have it installed: it's the icon on your home screen.":"Ya la tenés instalada: es el ícono en tu pantalla principal.",
+    "Learn how":"Cómo se hace",
+    "How to install the app":"Cómo instalar la app"
 
 }

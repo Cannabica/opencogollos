@@ -42,15 +42,25 @@ class TutorialViewer extends Page
 
         $this->content = Str::markdown($this->interpolatePlatform($markdown));
 
-        // Check for specific tutorial image, prioritizing cover version
-        $coverPath = "images/tutorials/{$slug}-cover.png";
-        $imagePath = "images/tutorials/{$slug}.png";
+        // Check for specific tutorial image, prioritizing cover version.
+        // Primero webp (es lo que sirve el repo: pesa ~50 veces menos que el png); el png queda
+        // como fallback para no romper una imagen que todavía no se convirtió.
+        $candidates = [
+            "images/tutorials/{$slug}-cover.webp",
+            "images/tutorials/{$slug}-cover.png",
+            "images/tutorials/{$slug}.webp",
+            "images/tutorials/{$slug}.png",
+        ];
 
-        if (File::exists(public_path($coverPath))) {
-            $this->image = asset($coverPath);
-        } elseif (File::exists(public_path($imagePath))) {
-            $this->image = asset($imagePath);
-        } else {
+        $this->image = null;
+        foreach ($candidates as $candidate) {
+            if (File::exists(public_path($candidate))) {
+                $this->image = asset($candidate);
+                break;
+            }
+        }
+
+        if ($this->image === null) {
             $this->image = asset('images/tutorials/placeholder.png');
         }
     }

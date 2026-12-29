@@ -202,6 +202,96 @@ class PlatformConfigTest extends TestCase
         }
     }
 
+    public function test_el_manifest_pwa_trae_los_campos_que_pide_el_instalador(): void
+    {
+        $response = $this->get('/manifest.json')->assertOk();
+
+        // Chrome Android arma el WebAPK y la app instalada con estos campos: sin scope/id la
+        // instalación queda sin rango; sin theme_color la barra de estado sale blanca.
+        $this->assertSame('application/manifest+json', (string) $response->headers->get('Content-Type'));
+        $this->assertSame('/', $response->json('id'));
+        $this->assertSame('/', $response->json('scope'));
+        $this->assertSame('/', $response->json('start_url'));
+        $this->assertSame('standalone', $response->json('display'));
+        $this->assertSame('es-AR', $response->json('lang'));
+        $this->assertSame('portrait', $response->json('orientation'));
+        $this->assertSame('#2369B5', $response->json('theme_color'));
+        $this->assertSame('#ffffff', $response->json('background_color'));
+        $this->assertNotEmpty($response->json('description'));
+    }
+
+    public function test_el_manifest_pwa_declara_iconos_512_y_maskable_con_archivo_real(): void
+    {
+        $icons = $this->get('/manifest.json')->assertOk()->json('icons');
+
+        $this->assertIsArray($icons);
+
+        $porPurposeYSizes = [];
+        foreach ($icons as $icon) {
+            $this->assertNotEmpty($icon['src'] ?? null, 'Un icono del manifest vino sin src');
+            $this->assertFileExists(public_path(ltrim($icon['src'], '/')), "Falta el archivo del icono {$icon['src']}");
+
+            $porPurposeYSizes[($icon['purpose'] ?? 'any') . ' ' . $icon['sizes']] = $icon;
+        }
+
+        // El prompt de instalación pide un icono "any" de 512 y uno "maskable" (zona segura).
+        $this->assertArrayHasKey('any 512x512', $porPurposeYSizes);
+        $this->assertArrayHasKey('maskable 512x512', $porPurposeYSizes);
+        $this->assertArrayHasKey('any 192x192', $porPurposeYSizes);
+
+        foreach (['any 512x512', 'maskable 512x512'] as $clave) {
+            $tamano = getimagesize(public_path(ltrim($porPurposeYSizes[$clave]['src'], '/')));
+            $this->assertIsArray($tamano, "{$clave} no es una imagen válida");
+            $this->assertSame([512, 512], [$tamano[0], $tamano[1]], "{$clave} no mide 512x512");
+        }
+    }
+
+    public function test_el_manifest_pwa_trae_accesos_directos_al_flujo_del_galpon(): void
+    {
+        $shortcuts = $this->get('/manifest.json')->assertOk()->json('shortcuts');
+
+        $this->assertIsArray($shortcuts);
+        $this->assertGreaterThanOrEqual(3, count($shortcuts));
+
+        $porUrl = [];
+        foreach ($shortcuts as $shortcut) {
+            $this->assertNotEmpty($shortcut['name'] ?? null);
+            $this->assertNotEmpty($shortcut['url'] ?? null);
+            $this->assertStringStartsWith('/tenant/', $shortcut['url']);
+            $porUrl[$shortcut['url']] = $shortcut;
+        }
+
+        $this->assertArrayHasKey('/tenant/actions/create', $porUrl);
+        $this->assertArrayHasKey('/tenant/notifications', $porUrl);
+        $this->assertArrayHasKey('/tenant/plants', $porUrl);
+    }
+
+    public function test_el_head_del_panel_declara_el_manifest_y_el_color_de_marca(): void
+    {
+        $html = view('filament.manifest-link')->render();
+
+        $this->assertStringContainsString('rel="manifest"', $html);
+        $this->assertStringContainsString('name="theme-color"', $html);
+        $this->assertStringContainsString('#2369B5', $html);
+        $this->assertStringContainsString('rel="apple-touch-icon"', $html);
+        $this->assertStringContainsString('viewport-fit=cover', $html);
+
+        // El evento de instalación se captura en el head (antes de que exista la tarjeta).
+        $this->assertStringContainsString('beforeinstallprompt', $html);
+    }
+
+    public function test_el_tutorial_de_instalacion_existe_y_no_nombra_otra_instalacion(): void
+    {
+        $path = resource_path('markdown/tutorials/instalar-app.md');
+
+        $this->assertFileExists($path);
+        $markdown = (string) file_get_contents($path);
+
+        $this->assertStringContainsString('# Cómo instalar la app', $markdown);
+        $this->assertStringContainsString('{{ plataforma }}', $markdown);
+        $this->assertStringNotContainsStringIgnoringCase($this->otherInstallationBrand(), $markdown);
+    }
+
     /**
      * Las 9 keys tienen que estar documentadas en `.env.example`.
      *

@@ -4,7 +4,9 @@ namespace App\Telegram\Presenters;
 
 use App\Models\Indoor;
 use App\Models\Tenant;
+use App\Services\Weather\WeatherService;
 use App\Support\ActionText;
+use App\Support\WeatherText;
 use Telegram\Bot\Keyboard\Keyboard;
 
 /**
@@ -173,6 +175,30 @@ final class IndoorDetailsPresenter
             $message .= $schedule !== []
                 ? '⏰ Programación: '.e(implode(' · ', $schedule))
                 : '⏰ Programación: sin configurar';
+        }
+
+        // Clima del lugar (si tiene código postal): ahora, sol/luz, alertas y próximos días.
+        if (! empty($indoor->postal_code)) {
+            $clima = app(WeatherService::class)->forPostalCode($indoor->postal_code);
+            if ($clima !== null) {
+                $lugar = trim((string) ($clima['place'] ?? ''));
+                $message .= "\n\n<b>Clima".($lugar !== '' ? ' en '.e($lugar) : '').'</b>';
+                $message .= "\n".e(WeatherText::nowLine($clima));
+                $message .= "\n".e(WeatherText::sunLine($clima));
+
+                $alertas = WeatherText::alertLines($clima);
+                if ($alertas === []) {
+                    $message .= "\nSin alertas para los próximos días";
+                } else {
+                    foreach ($alertas as $alerta) {
+                        $message .= "\n⚠️ ".e($alerta);
+                    }
+                }
+
+                foreach (WeatherText::daysLines($clima, 3) as $linea) {
+                    $message .= "\n".e($linea);
+                }
+            }
         }
 
         $keyboard = Keyboard::make()->inline();

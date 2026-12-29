@@ -40,6 +40,7 @@ final class ActionText
         'flora' => 'Floración',
         'plantula' => 'Plántula',
         'plague' => 'Anti-plaga',
+        'soap' => 'Lavado con jabón potásico',
         'other' => 'Otro',
     ];
 

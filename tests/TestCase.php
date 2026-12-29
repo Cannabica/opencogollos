@@ -20,6 +20,9 @@ abstract class TestCase extends BaseTestCase
         config([
             'telegram.http_client_handler' => new FakeTelegramHttpClient,
             'telegram.base_bot_url' => 'http://emulador.test/bot',
+            // El clima por código postal no sale a la red en tests: los tests de clima lo
+            // habilitan con config(['services.weather.enabled' => true]) y Http::fake().
+            'services.weather.enabled' => false,
         ]);
     }
 }

@@ -31,4 +31,25 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Clima por código postal (Open-Meteo + OpenStreetMap/Nominatim)
+    |--------------------------------------------------------------------------
+    |
+    | Sin API key. El geocoding traduce el código postal argentino a coordenadas;
+    | el pronóstico trae temperatura, viento, lluvia, amanecer/atardecer y horas
+    | de luz. Si los servicios no responden la app sigue sin datos de clima.
+    |
+    */
+    'weather' => [
+        'enabled' => env('WEATHER_ENABLED', true),
+        'geocoding_url' => env('WEATHER_GEOCODING_URL', 'https://nominatim.openstreetmap.org/search'),
+        'forecast_url' => env('WEATHER_FORECAST_URL', 'https://api.open-meteo.com/v1/forecast'),
+        'timezone' => env('WEATHER_TIMEZONE', 'America/Argentina/Buenos_Aires'),
+        'user_agent' => env('WEATHER_USER_AGENT', 'OpenIndoor/1.0'),
+        'timeout' => (int) env('WEATHER_TIMEOUT', 4),
+        'cache_minutes' => (int) env('WEATHER_CACHE_MINUTES', 30),
+        'geocode_cache_days' => (int) env('WEATHER_GEOCODE_CACHE_DAYS', 30),
+    ],
+
 ];

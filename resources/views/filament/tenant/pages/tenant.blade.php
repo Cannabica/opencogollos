@@ -233,7 +233,7 @@
             @endif
             
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
+                <table class="min-w-full divide-y divide-gray-200 grupo-tabla">
                     <thead class="">
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Nombre</th>
@@ -251,7 +251,7 @@
                                  línea siguiente en vez de desbordar sobre la columna de email (reportado
                                  por el dueño del repo, 2026-09-27). El `whitespace-nowrap` que había antes lo
                                  impedía. --}}
-                            <td class="px-6 py-4 align-middle">
+                            <td class="px-6 py-4 align-middle grupo-celda-nombre">
                                 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
                                     <span>{{ $user->name }}</span>
                                     @if($user->isTenantOwner())
@@ -272,18 +272,18 @@
                                  warpee"). Ahora el que cede es la columna del nombre --que envuelve--, y
                                  para un email muy largo el contenedor de la tabla tiene scroll
                                  horizontal. --}}
-                            <td class="px-6 py-4 whitespace-nowrap">{{ $user->email }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Email">{{ $user->email }}</td>
                             @if($isOwner)
                             
-                                <td class="px-6 py-4 whitespace-nowrap">
+                                <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Estado">
                                     @if($user->force_password_change)
                                         <span class="px-2 py-1 text-xs bg-yellow-100 text-yellow-800 rounded">Cambio requerido</span>
                                     @else
                                         <span class="px-2 py-1 text-xs bg-green-100 text-green-800 rounded">Activo</span>
                                     @endif
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <div class="flex gap-2">
+                                <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Acciones">
+                                    <div class="flex gap-2 grupo-acciones">
                                         @if($user->id !== auth()->id())
                                             <x-filament::button
                                                 wire:click="editUser({{ $user->id }})"
@@ -358,13 +358,13 @@
     <x-filament::card>
         <div class="space-y-4">
             <div class="space-y-4 mb-4">
-                <div class="flex justify-between items-center">
+                <div class="grupo-tokens-header">
                     <h2 class="text-xl font-bold">Tokens API</h2>
-                    <div class="flex items-center gap-2">
+                    <div class="grupo-tokens-form">
                         <x-filament::input
                             wire:model="tokenReference"
                             placeholder="Referencia (opcional)"
-                            class="w-64"
+                            class="grupo-tokens-input"
                         />
                         <x-filament::button
                             wire:click="generateToken"
@@ -387,13 +387,14 @@
             @if($newToken)
                 <div class="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800/30" x-data="{ showToken: false }">
                     <p class="font-medium text-green-900 dark:text-green-300">Nuevo token generado:</p>
-                    <div class="mt-2 flex items-center gap-2">
+                    <div class="mt-2 grupo-token-nuevo-fila">
                         <input
                             x-bind:type="showToken ? 'text' : 'password'"
                             value="{{ $newToken }}"
-                            class="flex-1 p-3 bg-white dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700 dark:text-white break-all"
+                            class="grupo-token-input flex-1 p-3 bg-white dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700 dark:text-white break-all"
                             readonly
                         >
+                        <div class="grupo-token-botones">
                         <button
                             @click="showToken = !showToken"
                             type="button"
@@ -409,8 +410,9 @@
                         >
                             Copiar
                         </button>
+                        </div>
                     </div>
-                    <div class="mt-3 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-600/50 rounded-lg" style="padding-left: 50px">
+                    <div class="mt-3 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-600/50 rounded-lg grupo-token-aviso" style="padding-left: 50px">
                         <p class="font-medium text-yellow-800 dark:text-yellow-300">¡Advertencia de seguridad!</p>
                         <ul class="mt-2 space-y-1 text-sm text-yellow-700 dark:text-yellow-400 list-disc pl-5">
                             <li><strong>No se puede volver a visualizar este token</strong></li>
@@ -425,7 +427,7 @@
 
             @if($apiTokens->count())
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
+                    <table class="min-w-full divide-y divide-gray-200 grupo-tabla">
                         <thead>
                             <tr>
                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Referencia</th>
@@ -439,21 +441,21 @@
                         <tbody class="divide-y divide-gray-200">
                             @foreach($apiTokens as $token)
                             <tr>
-                               <td class="px-6 py-4 whitespace-nowrap">
+                               <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Referencia">
                                    {{ $token->reference ?: 'Sin referencia' }}
                                </td>
-                               <td class="px-6 py-4 whitespace-nowrap">{{ $token->created_at->format('d/m/Y H:i') }}</td>
-                               <td class="px-6 py-4 whitespace-nowrap">{{ $token->expires_at->format('d/m/Y H:i') }}</td>
-                               <td class="px-6 py-4 whitespace-nowrap">{{ $token->renew_count }}</td>
-                               <td class="px-6 py-4 whitespace-nowrap">
+                               <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Creado">{{ $token->created_at->format('d/m/Y H:i') }}</td>
+                               <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Expira">{{ $token->expires_at->format('d/m/Y H:i') }}</td>
+                               <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Renovaciones">{{ $token->renew_count }}</td>
+                               <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Última renovación">
                                    @if($token->last_renewed_at)
                                        {{ \Carbon\Carbon::parse($token->last_renewed_at)->format('d/m/Y H:i') }}
                                    @else
                                        <span class="text-gray-400 italic">Nunca</span>
                                    @endif
                                </td>
-                               <td class="px-6 py-4 whitespace-nowrap">
-                                   <div class="flex gap-2">
+                               <td class="px-6 py-4 whitespace-nowrap grupo-celda-con-label" data-label="Acciones">
+                                   <div class="flex gap-2 grupo-acciones">
                                        <x-filament::button
                                            color="warning"
                                            size="sm"

@@ -47,8 +47,19 @@
     var DIAS = 7;
     var aviso = document.getElementById('oi-borrador-aviso');
     var boton = document.getElementById('oi-borrador-descartar');
+    // Estado base: lo que trae el formulario al abrir. El borrador sólo se guarda cuando
+    // el estado se aparta de la base (si no, abrir la pantalla ya creaba un «borrador»
+    // y el aviso aparecía siempre).
+    var inicial = null;
     var ultimo = null;
     var restaurando = false;
+
+    // «Repetir último riego» (y cualquier otro prellenado) llega por query string: en ese
+    // caso el formulario ya viene armado a propósito y no se pisa con un borrador viejo.
+    var conPrellenado = false;
+    try {
+        conPrellenado = new URLSearchParams(window.location.search).has('selected_plants');
+    } catch (e) {}
 
     function esFormularioDeAccion() {
         return !!document.getElementById('data.action_date');
@@ -89,14 +100,15 @@
         }
     }
 
-    function guardar() {
+    function serialActual() {
         var datos = estado();
-        if (!datos) {
-            return;
-        }
+        return datos ? JSON.stringify(datos) : null;
+    }
+
+    function guardar(serial) {
         try {
-            localStorage.setItem(KEY, JSON.stringify({ datos: datos, guardado: Date.now() }));
-            ultimo = JSON.stringify(datos);
+            localStorage.setItem(KEY, JSON.stringify({ datos: JSON.parse(serial), guardado: Date.now() }));
+            ultimo = serial;
         } catch (e) {
             // sin espacio o localStorage bloqueado: el panel sigue funcionando igual.
         }
@@ -106,14 +118,18 @@
         if (restaurando || !esFormularioDeAccion()) {
             return;
         }
-        var datos = estado();
-        if (!datos) {
+        var serial = serialActual();
+        if (!serial) {
             return;
         }
-        var serial = JSON.stringify(datos);
-        if (serial !== ultimo) {
-            guardar();
+        if (inicial === null) {
+            inicial = serial;
+            return;
         }
+        if (serial === inicial || serial === ultimo) {
+            return;
+        }
+        guardar(serial);
     }
 
     function leer() {
@@ -149,7 +165,7 @@
     }
 
     function restaurar() {
-        if (!esFormularioDeAccion()) {
+        if (!esFormularioDeAccion() || conPrellenado) {
             return;
         }
         var datos = leer();
@@ -163,15 +179,19 @@
             if (c) {
                 clearInterval(iv);
                 restaurando = true;
+                var serial = JSON.stringify(datos);
                 // El commit de Livewire re-renderiza la página y el morph repone el
                 // estilo del servidor (display:none): el aviso se muestra recién acá.
-                var listo = function () { mostrarAviso(); };
+                var listo = function () {
+                    mostrarAviso();
+                    inicial = serial;
+                    ultimo = serial;
+                };
                 try {
                     Promise.resolve(Livewire.find(c.id).set('data', datos)).then(listo, listo);
                 } catch (e) {
                     listo();
                 }
-                ultimo = JSON.stringify(datos);
                 setTimeout(function () { restaurando = false; }, 900);
             } else if (intentos > 40) {
                 clearInterval(iv);
@@ -187,13 +207,19 @@
     if (boton) {
         boton.addEventListener('click', function () {
             try { localStorage.removeItem(KEY); } catch (e) {}
-            ultimo = JSON.stringify(estado() || {});
+            // Lo que hay en pantalla pasa a ser la base: editar desde acá vuelve a
+            // guardar un borrador nuevo, pero no hay aviso hasta que exista otro.
+            inicial = serialActual();
+            ultimo = null;
             ocultarAviso();
         });
     }
 
     window.addEventListener('oi-borrador-guardado', function () {
         try { localStorage.removeItem(KEY); } catch (e) {}
+        // La acción se guardó (y en «Guardar y crear otro» el form se resetea): que el
+        // próximo tick tome como base lo que quede en pantalla, sin escribir borrador.
+        inicial = null;
         ultimo = null;
         ocultarAviso();
     });

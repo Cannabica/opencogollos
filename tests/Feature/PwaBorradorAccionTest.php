@@ -35,4 +35,16 @@ class PwaBorradorAccionTest extends TestCase
 
         $this->assertStringNotContainsString('id="oi-borrador-aviso"', $html);
     }
+
+    public function test_el_borrador_no_pisa_el_prellenado_de_repetir_ultimo_riego(): void
+    {
+        // «Repetir último riego» arma el form por query string (selected_plants y cía): el
+        // borrador no tiene que restaurarse ahí ni guardarse si no se tocó nada.
+        $blade = (string) file_get_contents(resource_path('views/filament/tenant/pages/partials/borrador-accion.blade.php'));
+
+        $this->assertStringContainsString("has('selected_plants')", $blade);
+        $this->assertStringContainsString('conPrellenado', $blade);
+        // Base del formulario: recién cuando el estado se aparta de la base se guarda.
+        $this->assertStringContainsString('serial === inicial', $blade);
+    }
 }

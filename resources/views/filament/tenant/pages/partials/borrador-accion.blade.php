@@ -35,6 +35,18 @@
     </button>
 </div>
 
+<div id="oi-borrador-sincola" role="status" aria-live="polite"
+    style="display:none;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;
+           margin:0 0 1rem;padding:.625rem .875rem;border-radius:.75rem;
+           background:#fff7e6;border:1px solid #b7791f;color:#744210;font-size:.875rem;line-height:1.35;">
+    <span id="oi-borrador-sincola-texto">{{ __('Offline — save it to send when the connection comes back') }}</span>
+    <a href="/offline/accion"
+        style="min-height:36px;display:inline-flex;align-items:center;padding:.375rem .75rem;border-radius:.5rem;
+               border:1px solid #b7791f;background:#fff;color:#744210;font-weight:600;font-size:.8125rem;text-decoration:none;">
+        {{ __('Offline form') }}
+    </a>
+</div>
+
 <script>
 (function () {
     if (window.__oiBorradorAccion) {
@@ -188,7 +200,10 @@
                     ultimo = serial;
                 };
                 try {
-                    Promise.resolve(Livewire.find(c.id).set('data', datos)).then(listo, listo);
+                    // set(..., false): setea el estado en el cliente sin pegarle al servidor
+                    // (Alpine re-dibuja los campos igual). Con red tampoco hace falta el
+                    // commit acá, y sin red el commit fallaría y no se restauraría nada.
+                    Promise.resolve(Livewire.find(c.id).set('data', datos, false)).then(listo, listo);
                 } catch (e) {
                     listo();
                 }
@@ -202,6 +217,22 @@
     window.addEventListener('load', function () {
         restaurar();
         setInterval(vigilar, 900);
+        // Si ya está sin señal al abrir la pantalla, avisar que se puede guardar igual.
+        if (esFormularioDeAccion() && navigator.onLine === false) {
+            mostrarSincola();
+        }
+    });
+
+    window.addEventListener('offline', function () {
+        if (esFormularioDeAccion()) {
+            mostrarSincola();
+        }
+    });
+
+    window.addEventListener('online', function () {
+        if (sincola && sincola.style.display !== 'none' && window.OiOfflineQueue && !window.OiOfflineQueue.leerCola().length) {
+            ocultarSincola();
+        }
     });
 
     if (boton) {
@@ -214,6 +245,129 @@
             ocultarAviso();
         });
     }
+
+    // ----- Cargar la acción sin conexión --------------------------------------------------
+    // Si no hay red, «Guardar» no puede llegar al servidor. En vez de perder lo cargado ni
+    // dejar un error de Livewire, el estado del form se encola en la cola de acciones sin
+    // conexión (pwa/offline-queue) y se sube solo cuando vuelve la señal.
+    var sincola = document.getElementById('oi-borrador-sincola');
+    var sincolaTexto = document.getElementById('oi-borrador-sincola-texto');
+
+    function resumenDeLaPantalla(datos) {
+        var partes = [];
+        if (datos && datos.action_date) {
+            partes.push(String(datos.action_date).slice(0, 10));
+        }
+        var indoor = document.querySelector('#data\\.indoor_id');
+        if (indoor && indoor.selectedOptions && indoor.selectedOptions[0]) {
+            partes.push(indoor.selectedOptions[0].textContent.trim());
+        }
+        var plantas = datos && Array.isArray(datos.plants) ? datos.plants.length : 0;
+        if (plantas) {
+            partes.push(plantas + (plantas === 1 ? ' planta' : ' plantas'));
+        }
+        return partes.join(' · ') || 'Acción cargada sin conexión';
+    }
+
+    var sincolaPorDefecto = sincolaTexto ? sincolaTexto.textContent : '';
+
+    function mostrarSincola(texto) {
+        if (!sincola) {
+            return;
+        }
+        if (sincolaTexto) {
+            sincolaTexto.textContent = texto || sincolaPorDefecto;
+        }
+        sincola.style.display = 'flex';
+    }
+
+    function ocultarSincola() {
+        if (!sincola) {
+            return;
+        }
+        sincola.style.display = 'none';
+        if (sincolaTexto) {
+            sincolaTexto.textContent = sincolaPorDefecto;
+        }
+    }
+
+    // Lo mínimo para que una acción encolada tenga chance de subir después: si falta algo,
+    // avisamos acá (sin conexión no hay validación del servidor que lo frene).
+    function faltaEnElFormulario(datos) {
+        if (!datos || !datos.action_date) {
+            return 'Poné la fecha';
+        }
+        if (!datos.indoor_id) {
+            return 'Elegí el lugar';
+        }
+        if (!datos.action_type_id) {
+            return 'Elegí el tipo de acción';
+        }
+        if (!Array.isArray(datos.plants) || !datos.plants.length) {
+            return 'Elegí al menos una planta';
+        }
+        return null;
+    }
+
+    function encolarSinRed(ev) {
+        var cola = window.OiOfflineQueue;
+        if (!cola) {
+            return false;
+        }
+        var datos = estado();
+        if (!datos) {
+            return false;
+        }
+        // Frena la acción de Livewire (que igual fallaría sin red).
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+
+        var falta = faltaEnElFormulario(datos);
+        if (falta) {
+            mostrarSincola('Sin conexión: ' + falta + ' antes de guardar (o cargala en el formulario sin conexión).');
+            return true;
+        }
+
+        cola.encolar(datos, resumenDeLaPantalla(datos));
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        inicial = serialActual();
+        ultimo = null;
+        ocultarAviso();
+        mostrarSincola('Acción guardada en el celular — se sube sola cuando vuelva la señal.');
+        cola.enviar();
+        return true;
+    }
+
+    document.addEventListener('submit', function (ev) {
+        if (navigator.onLine || !esFormularioDeAccion()) {
+            return;
+        }
+        encolarSinRed(ev);
+    }, true);
+
+    // «Guardar y crear otro» es un botón de Livewire (no un submit del form).
+    document.addEventListener('click', function (ev) {
+        if (navigator.onLine || !esFormularioDeAccion()) {
+            return;
+        }
+        var boton = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
+        if (!boton) {
+            return;
+        }
+        var texto = (boton.innerText || '').trim().toLowerCase();
+        if (texto === 'guardar y crear otro') {
+            encolarSinRed(ev);
+        }
+    }, true);
+
+    window.addEventListener('oi-offline-enviada', function (ev) {
+        var d = ev.detail || {};
+        if (d.enviadas) {
+            mostrarSincola('Se subió la acción que tenías guardada sin conexión.');
+        } else if (d.rechazadas) {
+            mostrarSincola('No se pudo subir la acción guardada: ' + (d.mensajes || []).join(' / '));
+        }
+    });
 
     window.addEventListener('oi-borrador-guardado', function () {
         try { localStorage.removeItem(KEY); } catch (e) {}

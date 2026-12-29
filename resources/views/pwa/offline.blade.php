@@ -45,6 +45,7 @@
         @media (prefers-color-scheme: dark) {
             body { background: #0F172A; color: #F8FAFC; }
             p { color: #CBD5E1; }
+            a { color: #8EBAEE !important; }
             button { background: #5E9CE6; color: #0B1220; }
             button:hover { background: #8EBAEE; }
         }
@@ -58,6 +59,12 @@
         <p>{{ __('We could not reach the server. When the connection comes back, try again.') }}</p>
 
         <button type="button" onclick="location.reload()">{{ __('Retry') }}</button>
+
+        <p style="margin-top:1.5rem">
+            <a href="/offline/accion" style="display:inline-flex;align-items:center;min-height:44px;color:#2369B5;font-size:.9375rem;font-weight:600">
+                Cargar una acción sin conexión
+            </a>
+        </p>
     </main>
 </body>
 </html>

@@ -190,12 +190,14 @@
     "You are offline": "Estás sin conexión",
     "We could not reach the server. When the connection comes back, try again.": "No pudimos conectarnos con el servidor. Cuando vuelva la señal, probá de nuevo.",
     "Retry": "Reintentar",
-    "Offline — changes will not be saved": "Sin conexión — los cambios no se van a guardar",
+    "Offline — changes will not be saved": "Sin conexión — los cambios no se envían hasta que vuelva la señal",
     "Draft recovered — you can keep editing where you left off": "Borrador recuperado — podés seguir donde lo dejaste",
     "Discard draft": "Descartar borrador",
     "Notifications on your phone": "Notificaciones en el celular",
     "Get product reminder alerts and weather warnings on this device.": "Recibí los avisos de recordatorio de producto y las alertas de clima en este dispositivo.",
     "Notifications are on for this device.": "Las notificaciones están activadas en este dispositivo.",
     "Turn on notifications": "Activar notificaciones",
-    "Turn off": "Desactivar"
+    "Turn off": "Desactivar",
+    "Offline — save it to send when the connection comes back": "Sin conexión — guardala para subirla cuando vuelva la señal",
+    "Offline form": "Formulario sin conexión"
 }

@@ -25,6 +25,9 @@ class ServiceWorker
     /** Pantalla de fallback (siempre en caché). */
     public const OFFLINE_URL = '/offline';
 
+    /** Formulario para cargar una acción sin conexión (siempre en caché). */
+    public const OFFLINE_ACTION_URL = '/offline/accion';
+
     /**
      * URLs que se precachean en la instalación del worker.
      *
@@ -34,6 +37,7 @@ class ServiceWorker
     {
         $urls = [
             self::OFFLINE_URL,
+            self::OFFLINE_ACTION_URL,
             '/manifest.json',
             '/android-icon-192x192.png',
             '/android-icon-512x512.png',
@@ -56,10 +60,24 @@ class ServiceWorker
         return array_values(array_unique($urls));
     }
 
-    /** Versión del caché: cambia con los assets del build. */
+    /**
+     * Versión del caché: cambia con los assets del build y con las pantallas offline.
+     *
+     * Las pantallas offline (y el script de la cola de acciones) van precacheadas: si se
+     * cambia su HTML y la versión no cambia, el celular seguiría usando la copia vieja
+     * hasta que el usuario entre a la app con red. Por eso la versión también mira el
+     * contenido de esas vistas.
+     */
     public static function version(): string
     {
-        return substr(md5(implode('|', self::precache())), 0, 12);
+        $semilla = implode('|', self::precache());
+
+        foreach (['pwa/offline.blade.php', 'pwa/offline-action.blade.php', 'pwa/offline-queue.blade.php'] as $vista) {
+            $ruta = resource_path('views/' . $vista);
+            $semilla .= '|' . (is_file($ruta) ? md5_file($ruta) : '');
+        }
+
+        return substr(md5($semilla), 0, 12);
     }
 
     public static function script(): string

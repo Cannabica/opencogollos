@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\ManifestController;
+use App\Http\Controllers\OfflineActionsController;
 use App\Http\Controllers\OfflineController;
 use App\Http\Controllers\PostponeProductReminderController;
 use App\Http\Controllers\PushSubscriptionController;
@@ -47,6 +48,11 @@ Route::get('/sw.js', ServiceWorkerController::class)->name('service-worker')->wi
 // Pantalla offline: la sirve el service worker cuando no hay red.
 Route::get('/offline', OfflineController::class)->name('offline');
 
+// Carga de acciones sin conexión (PWA Fase 3 punto 15): el formulario se precachea y lo
+// que se carga queda en una cola en el celular; cuando vuelve la red el navegador manda
+// la cola a los endpoints de abajo. Ver OfflineActionsController.
+Route::get('/offline/accion', [OfflineController::class, 'accion'])->name('offline.accion');
+
 // Protected storage files - auth + tenant ownership check
 Route::get('/storage/{path}', [StorageController::class, 'show'])
     ->where('path', '.*')
@@ -70,6 +76,13 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/push/subscribe', [PushSubscriptionController::class, 'store'])->name('push.subscribe');
     Route::delete('/push/unsubscribe', [PushSubscriptionController::class, 'destroy'])->name('push.unsubscribe');
+});
+
+// Cola de acciones cargadas sin conexión: catálogo para el formulario offline y envío.
+// Con sesión: el catálogo es del grupo del usuario y la acción se crea a su nombre.
+Route::middleware('auth')->group(function () {
+    Route::get('/offline/catalogo', [OfflineActionsController::class, 'catalogo'])->name('offline.catalogo');
+    Route::post('/offline/acciones', [OfflineActionsController::class, 'store'])->name('offline.acciones');
 });
 
 // Cambio de email con DOBLE OPT-IN (2026-09-27): el email es la credencial de login, así que el

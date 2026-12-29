@@ -235,13 +235,21 @@ function arreglarCopiaGuardada(res) {
     if (tipo.indexOf('text/html') === -1) {
         return res;
     }
+    function armar(cuerpo) {
+        // Sacar largo y compresión: el cuerpo cambia al meter el ajuste y ya viene decodificado.
+        const cabeceras = new Headers(res.headers);
+        cabeceras.delete('content-length');
+        cabeceras.delete('content-encoding');
+        cabeceras.delete('transfer-encoding');
+        return new Response(cuerpo, { status: res.status, headers: cabeceras });
+    }
     return res.text().then((html) => {
         if (html.indexOf('fi-sidebar') === -1 || html.indexOf('oi-cerrar-menu') !== -1) {
-            return new Response(html, { status: res.status, headers: res.headers });
+            return armar(html);
         }
         const corte = html.lastIndexOf('</body>');
         const conAjuste = corte === -1 ? html + AJUSTE_SIN_RED : html.slice(0, corte) + AJUSTE_SIN_RED + html.slice(corte);
-        return new Response(conAjuste, { status: res.status, headers: res.headers });
+        return armar(conAjuste);
     });
 }
 

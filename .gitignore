@@ -78,3 +78,6 @@ __pycache__/
 
 # Valores de la instancia para el guard local: NUNCA se commitean.
 .instance-values
+
+# Salidas y capturas de los e2e (tests/e2e/README.md)
+/tests/e2e/out/

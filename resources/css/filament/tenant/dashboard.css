@@ -3066,8 +3066,24 @@ input[type="checkbox"].fi-checkbox-input:checked::after {
         justify-content: center;
     }
 
-    .fi-btn {
+    .fi-btn,
+    .boton-principal {
         min-height: 44px;
+    }
+
+    /* Botones de ícono de Filament (filtrar, alternar columnas, quitar filtros): 44 px de toque */
+    .fi-icon-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    /* El botón para ocultar «Primeros pasos» */
+    .primeros-pasos-cabeza button {
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
     .fi-topbar .fi-icon-btn,

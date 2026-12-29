@@ -128,4 +128,27 @@ class PostponeProductReminderTest extends TestCase
 
         $this->get($this->signedUrlFor($user))->assertRedirect('/tenant/login');
     }
+
+    public function test_la_url_guardada_es_relativa_y_no_depende_del_host(): void
+    {
+        $tenant = Tenant::factory()->create();
+        $user = User::factory()->create(['tenant_id' => $tenant->id]);
+
+        (new SendDelayedProductNotification('flora', 3, $tenant->id, 42))->handle();
+
+        $guardada = $user->notifications()->first();
+        $posponer = collect(FilamentNotification::fromDatabase($guardada)->getActions())
+            ->first(fn ($accion) => $accion->getName() === 'postpone');
+
+        $url = (string) $posponer->getUrl();
+
+        $this->assertStringStartsWith('/recordatorios/posponer/flora/3/42?', $url);
+        $this->assertStringNotContainsString('://', $url, 'la URL guardada no puede llevar host: el job corre en la cola con APP_URL');
+
+        // Y sirve pedida desde cualquier host (en QA el panel se abre por el túnel, no por APP_URL).
+        config(['queue.default' => 'database']);
+        $this->actingAs($user)
+            ->get('https://otro-host.example' . $url)
+            ->assertRedirect('/tenant');
+    }
 }

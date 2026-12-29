@@ -219,12 +219,17 @@ class SendDelayedProductNotification implements ShouldQueue
                         // `url` SI sobrevive, asi que va a una URL FIRMADA (por destinatario) que
                         // reencola el recordatorio 24 h despues. `markAsRead()` es el mecanismo propio
                         // de Filament para marcar leida la notificacion actual.
+                        // URL firmada RELATIVA (absolute: false): el job corre en la cola, sin
+                        // request, y con URL absoluta sale el APP_URL de la consola. En QA (APP_URL
+                        // = localhost) eso dejaba un enlace a http://localhost:8090 dentro del panel
+                        // público: Chrome en el celular lo marca como pedido a la red local («quiere
+                        // comunicarse con dispositivos cercanos») y el link no abría.
                         ->url(URL::signedRoute('actions.postpone-notification', [
                             'type' => (string) $this->applicationType,
                             'count' => (int) $this->plantsCount,
                             'action' => (int) $this->actionId,
                             'user' => $user->getKey(),
-                        ]))
+                        ], null, false))
                         ->markAsRead()
                         ->close(),
                     FilamentAction::make('goToAction')

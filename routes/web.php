@@ -57,9 +57,10 @@ Route::get('/storage/{path}', [StorageController::class, 'show'])
 // Ver las tarjetas T10.x del board para el reemplazo in-house.
 
 // T2.8 (2026-09-19): acción "Posponer" del recordatorio de aplicación de producto.
-// `signed` = la firma es la autorización (no se puede forjar el link); `auth` = tiene que
-// haber un usuario logueado y la firma incluye su id. Ver PostponeProductReminderController.
-Route::middleware(['auth', 'signed'])->group(function () {
+// La firma es la autorización (no se puede forjar el link) y hace falta sesión; la firma
+// la valida el controlador porque acepta las dos formas: relativa (links nuevos, sirven
+// en cualquier host) y absoluta (notificaciones viejas). Ver PostponeProductReminderController.
+Route::middleware(['auth'])->group(function () {
     Route::get('/recordatorios/posponer/{type}/{count}/{action}', PostponeProductReminderController::class)
         ->name('actions.postpone-notification');
 });

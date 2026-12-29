@@ -96,7 +96,9 @@ const OFFLINE_ACTION_URL = '{$offlineAccion}';
 // Pantallas que sin red se sirven con una vista propia en la MISMA URL: «Crear Acción»
 // se puede cargar sin señal con el formulario precacheado (arma todo en el celular y
 // deja la acción en cola; ver OfflineActionsController). El usuario no cambia de sitio.
-const RUTAS_OFFLINE = { '/tenant/actions/create': OFFLINE_ACTION_URL };
+// Para cada ruta, en orden: primero la página del panel (se ve igual que la app: la
+// guarda la cola cuando hay sesión) y si no está, el formulario suelto precacheado.
+const RUTAS_OFFLINE = { '/tenant/actions/create': ['/tenant/accion-sin-conexion', OFFLINE_ACTION_URL] };
 const PRECACHE = {$precache};
 
 self.addEventListener('install', (event) => {
@@ -189,9 +191,9 @@ self.addEventListener('fetch', (event) => {
                     return res;
                 })
                 .catch(() => caches.open(CACHE).then((cache) => {
-                    const especial = RUTAS_OFFLINE[url.pathname];
-                    const propia = especial ? cache.match(especial) : Promise.resolve();
-                    return propia
+                    const candidatas = RUTAS_OFFLINE[url.pathname] || [];
+                    return candidatas
+                        .reduce((previo, ruta) => previo.then((res) => res || cache.match(ruta)), Promise.resolve())
                         .then((res) => res || cache.match(url.pathname))
                         .then((res) => res || cache.match(OFFLINE_URL));
                 }))

@@ -36,6 +36,10 @@
     var KC = 'oi_catalogo_acciones';
     var KT = 'oi_csrf_token';
     var CAT_VENCE = 24 * 3600 * 1000;
+    var KL = 'oi_offline_page_ts';
+    // La página del panel que anda sin conexión (se ve igual que la app: menú y cabecera).
+    var PAGINA_OFFLINE = '/tenant/accion-sin-conexion';
+    var PAGINA_VENCE = 12 * 3600 * 1000;
     var URL_CATALOGO = cfg.getAttribute('data-catalogo');
     var URL_ACCIONES = cfg.getAttribute('data-acciones');
     var enviando = false;
@@ -143,6 +147,41 @@
         });
     }
 
+    // Deja guardada la pantalla de «Crear Acción» sin conexión con el marco del panel (tal
+    // como la ve este usuario): el service worker la sirve en /tenant/actions/create si no
+    // hay red. Es la página del panel accion-sin-conexion, que se dibuja igual que la app;
+    // sin esto sólo quedaría la copia suelta que se precachea en el login. Se refresca
+    // cada 12 h.
+    function refrescarPaginaOffline() {
+        if (!('caches' in window) || !navigator.onLine) {
+            return;
+        }
+        var meta = document.querySelector('meta[name="oi-sw-cache"]');
+        if (!meta) {
+            return;
+        }
+        try {
+            var ts = parseInt(localStorage.getItem(KL) || '0', 10);
+            if (ts && Date.now() - ts < PAGINA_VENCE) {
+                return;
+            }
+        } catch (e) {}
+        fetch(PAGINA_OFFLINE, { credentials: 'same-origin' }).then(function (res) {
+            if (!res.ok) {
+                return null;
+            }
+            return res.text().then(function (html) {
+                return caches.open(meta.getAttribute('content')).then(function (cache) {
+                    return cache.put(PAGINA_OFFLINE, new Response(html, {
+                        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+                    }));
+                });
+            });
+        }).then(function () {
+            try { localStorage.setItem(KL, String(Date.now())); } catch (e) {}
+        }).catch(function () {});
+    }
+
     function enviar() {
         var cola = leerCola();
         if (enviando || !cola.length || !navigator.onLine) {
@@ -234,6 +273,7 @@
     function arranque() {
         token();
         actualizarCatalogo(false);
+        refrescarPaginaOffline();
         enviar();
     }
 

@@ -259,9 +259,9 @@ class OfflineActionsTest extends TestCase
         $js = (string) $this->get('/sw.js')->assertOk()->getContent();
 
         $this->assertStringContainsString('"/offline/accion"', $js);
-        // Sin red, «Crear Acción» (la URL de siempre) abre el formulario que anda offline:
-        // el usuario no tiene que ir a otra pantalla.
-        $this->assertStringContainsString("'/tenant/actions/create': OFFLINE_ACTION_URL", $js);
+        // Sin red, «Crear Acción» (la URL de siempre) abre la página del panel que anda
+        // offline — con el marco de la app — y si no está, el formulario suelto.
+        $this->assertStringContainsString("'/tenant/actions/create': ['/tenant/accion-sin-conexion', OFFLINE_ACTION_URL]", $js);
     }
 
     public function test_el_panel_lleva_la_cola_de_acciones_sin_conexion(): void
@@ -289,5 +289,30 @@ class OfflineActionsTest extends TestCase
         $this->assertStringContainsString('oi-offline-cola', $html);
         $this->assertStringContainsString('Elegí el lugar', $html);
         $this->assertStringContainsString('oi_acciones_rechazadas', $html);
+    }
+
+    public function test_la_pagina_de_crear_accion_sin_conexion_va_dentro_del_panel(): void
+    {
+        ['user' => $user] = $this->grupo();
+
+        $html = (string) $this->actingAs($user)->get('/tenant/accion-sin-conexion')->assertOk()->getContent();
+
+        // Con el marco de la app: menú lateral y barra superior del panel.
+        $this->assertStringContainsString('fi-sidebar', $html);
+        $this->assertStringContainsString('fi-topbar', $html);
+        $this->assertStringContainsString('Crear Acción', $html);
+        $this->assertStringContainsString('oi-accion-offline', $html);
+        $this->assertStringContainsString('oi_acciones_pendientes', $html);
+        $this->assertStringContainsString('/offline/acciones', $html);
+    }
+
+    public function test_la_pagina_sin_conexion_no_aparece_en_el_menu(): void
+    {
+        ['user' => $user] = $this->grupo();
+
+        $html = (string) $this->actingAs($user)->get('/tenant')->assertOk()->getContent();
+
+        // El script de la cola nombra la URL (para cachearla), pero el menú no la enlaza.
+        $this->assertDoesNotMatchRegularExpression('/<a\\b[^>]*accion-sin-conexion/', $html);
     }
 }

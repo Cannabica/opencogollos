@@ -7,6 +7,10 @@
     Los estilos de la barra van inline en un <style> creado por el script para que la barra
     funcione en cualquier página del panel sin depender de un rebuild de CSS.
 --}}
+{{-- Nombre del caché del service worker: la cola de acciones sin conexión lo usa para
+     guardar la copia de /offline/accion ya renderizada con el marco del panel. --}}
+<meta name="oi-sw-cache" content="oi-{{ \App\Support\Pwa\ServiceWorker::version() }}">
+
 <script data-navigate-once>
 (function () {
     if ('serviceWorker' in navigator) {
@@ -49,12 +53,33 @@
         barra.setAttribute('aria-live', 'polite');
         barra.textContent = TEXTO;
         document.body.appendChild(barra);
+        // Empuja el contenido: si no, la barra tapa la cabecera del panel (y la hamburguesa
+        // del menú en el celular) y la pantalla sin red parece otro sitio.
+        try {
+            var alto = barra.getBoundingClientRect().height || 0;
+            document.body.style.paddingTop = alto + 'px';
+            var espacio = document.getElementById(BARRA_ID + '-espacio');
+            if (!espacio) {
+                espacio = document.createElement('style');
+                espacio.id = BARRA_ID + '-espacio';
+                document.head.appendChild(espacio);
+            }
+            espacio.textContent = '.fi-topbar{top:' + alto + 'px !important;}'
+                + '.fi-sidebar{top:' + alto + 'px !important;height:calc(100vh - ' + alto + 'px) !important;}';
+        } catch (e) {}
     }
 
     function ocultarBarra() {
         var barra = document.getElementById(BARRA_ID);
         if (barra) {
             barra.remove();
+        }
+        var espacio = document.getElementById(BARRA_ID + '-espacio');
+        if (espacio) {
+            espacio.remove();
+        }
+        if (document.body) {
+            document.body.style.paddingTop = '';
         }
     }
 

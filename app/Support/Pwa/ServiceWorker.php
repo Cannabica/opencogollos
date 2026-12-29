@@ -25,9 +25,6 @@ class ServiceWorker
     /** Pantalla de fallback (siempre en caché). */
     public const OFFLINE_URL = '/offline';
 
-    /** Formulario para cargar una acción sin conexión (siempre en caché). */
-    public const OFFLINE_ACTION_URL = '/offline/accion';
-
     /**
      * URLs que se precachean en la instalación del worker.
      *
@@ -37,7 +34,6 @@ class ServiceWorker
     {
         $urls = [
             self::OFFLINE_URL,
-            self::OFFLINE_ACTION_URL,
             '/manifest.json',
             '/android-icon-192x192.png',
             '/android-icon-512x512.png',
@@ -61,20 +57,6 @@ class ServiceWorker
     }
 
     /**
-     * Versión del caché: cambia con los assets del build y con las pantallas offline.
-     *
-     * Las pantallas offline (y el script de la cola de acciones) van precacheadas: si se
-     * cambia su HTML y la versión no cambia, el celular seguiría usando la copia vieja
-     * hasta que el usuario entre a la app con red. Por eso la versión también mira el
-     * contenido de esas vistas.
-     */
-    /**
-     * Script mínimo que se agrega a una copia guardada (sin red) de una pantalla del panel
-     * que sea anterior a un cambio del marco: en el celular el menú lateral no trae botón
-     * para cerrarse y queda abierto tapando todo. Cierra el menú y agrega el botón; si la
-     * página ya lo trae, no hace nada.
-     */
-    /**
      * Script mínimo que se agrega a una copia guardada (sin red) de una pantalla del panel
      * que sea anterior a un cambio del marco: en el celular el menú lateral queda abierto y
      * no se puede cerrar. Lo cierra (y el toque afuera lo sigue cerrando); si la página ya
@@ -94,16 +76,18 @@ if(sb&&sb.className.indexOf("fi-sidebar-open")!==-1&&!(A&&A.close)){sb.style.tra
 JS;
     }
 
+    /**
+     * Versión del caché: cambia con los assets del build y con las pantallas que van
+     * precacheadas o inyectadas (la pantalla offline y el runtime del panel). Si se cambia
+     * su HTML y la versión no cambia, el celular seguiría usando la copia vieja hasta que
+     * el usuario entre a la app con red.
+     */
     public static function version(): string
     {
         $semilla = implode('|', self::precache());
 
         foreach ([
             'pwa/offline.blade.php',
-            'pwa/offline-action.blade.php',
-            'pwa/offline-queue.blade.php',
-            'pwa/partials/offline-action-form.blade.php',
-            'filament/tenant/pages/accion-sin-conexion.blade.php',
             'filament/pwa-runtime.blade.php',
         ] as $vista) {
             $ruta = resource_path('views/' . $vista);
@@ -118,7 +102,6 @@ JS;
         $version = self::version();
         $precache = json_encode(self::precache(), JSON_UNESCAPED_SLASHES);
         $offline = self::OFFLINE_URL;
-        $offlineAccion = self::OFFLINE_ACTION_URL;
         $ajuste = json_encode(self::ajusteSinRed(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         return <<<JS
@@ -126,13 +109,6 @@ JS;
 const VERSION = '{$version}';
 const CACHE = 'oi-' + VERSION;
 const OFFLINE_URL = '{$offline}';
-const OFFLINE_ACTION_URL = '{$offlineAccion}';
-// Pantallas que sin red se sirven con una vista propia en la MISMA URL: «Crear Acción»
-// se puede cargar sin señal con el formulario precacheado (arma todo en el celular y
-// deja la acción en cola; ver OfflineActionsController). El usuario no cambia de sitio.
-// Para cada ruta, en orden: primero la página del panel (se ve igual que la app: la
-// guarda la cola cuando hay sesión) y si no está, el formulario suelto precacheado.
-const RUTAS_OFFLINE = { '/tenant/actions/create': ['/tenant/accion-sin-conexion', OFFLINE_ACTION_URL] };
 const PRECACHE = {$precache};
 
 self.addEventListener('install', (event) => {
@@ -222,8 +198,8 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 // Ajuste que se mete en la copia guardada de una pantalla del panel que sea anterior a
-// un cambio del marco (como el botón para cerrar el menú en el celular): si no, sin red
-// esa copia queda con el menú abierto tapando todo y no se puede cerrar.
+// un cambio del marco (como el cierre del menú en el celular): si no, sin red esa copia
+// queda con el menú abierto tapando todo y no se puede cerrar.
 const AJUSTE_SIN_RED = {$ajuste};
 
 // Mete el ajuste en una copia guardada de una pantalla del panel (HTML).
@@ -269,8 +245,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Navegación: red primero; si falla, la vista offline de esa ruta (si la tiene), la
-    // última copia de esa página o la pantalla offline.
+    // Navegación: red primero; si falla, la última copia de esa página o la pantalla offline.
     if (req.mode === 'navigate') {
         event.respondWith(
             fetch(req)
@@ -279,13 +254,9 @@ self.addEventListener('fetch', (event) => {
                     caches.open(CACHE).then((cache) => cache.put(url.pathname, copia));
                     return res;
                 })
-                .catch(() => caches.open(CACHE).then((cache) => {
-                    const candidatas = RUTAS_OFFLINE[url.pathname] || [];
-                    return candidatas
-                        .reduce((previo, ruta) => previo.then((res) => res || cache.match(ruta)), Promise.resolve())
-                        .then((res) => res || cache.match(url.pathname))
-                        .then((res) => res || cache.match(OFFLINE_URL));
-                }).then((res) => arreglarCopiaGuardada(res)))
+                .catch(() => caches.open(CACHE).then((cache) => cache.match(url.pathname)
+                    .then((res) => res || cache.match(OFFLINE_URL)))
+                    .then((res) => arreglarCopiaGuardada(res)))
                 .then((res) => res || Response.error())
         );
         return;

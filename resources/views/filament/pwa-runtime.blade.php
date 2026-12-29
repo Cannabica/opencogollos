@@ -7,10 +7,6 @@
     Los estilos de la barra van inline en un <style> creado por el script para que la barra
     funcione en cualquier página del panel sin depender de un rebuild de CSS.
 --}}
-{{-- Nombre del caché del service worker: la cola de acciones sin conexión lo usa para
-     guardar la copia de /offline/accion ya renderizada con el marco del panel. --}}
-<meta name="oi-sw-cache" content="oi-{{ \App\Support\Pwa\ServiceWorker::version() }}">
-
 <script data-navigate-once>
 (function () {
     if ('serviceWorker' in navigator) {

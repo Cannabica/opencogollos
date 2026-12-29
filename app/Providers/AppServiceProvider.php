@@ -83,23 +83,6 @@ class AppServiceProvider extends ServiceProvider
             fn () => view('filament.pwa-runtime'),
         );
 
-        // PWA (Fase 3 · acciones sin conexión): cola de acciones cargadas sin señal. Va en
-        // todas las páginas del panel tenant: refresca el catálogo (lugares, plantas vivas,
-        // tipos) y el token CSRF, y manda la cola apenas vuelve la red. Ver
-        // resources/views/pwa/offline-queue.blade.php y OfflineActionsController.
-        FilamentView::registerRenderHook(
-            PanelsRenderHook::BODY_END,
-            function () {
-                $user = auth()->user();
-
-                if ($user === null || $user->tenant_id === null) {
-                    return '';
-                }
-
-                return view('pwa.offline-queue');
-            },
-        );
-
         // PWA (Fase 3): borrador offline de la acción. Se muestra sólo en la pantalla de
         // crear acción: en la carga inicial por la ruta y, cuando Livewire re-renderiza la
         // página tras un commit, porque el POST va a livewire.update y la ruta ya no es la

@@ -197,7 +197,5 @@
     "Get product reminder alerts and weather warnings on this device.": "Recibí los avisos de recordatorio de producto y las alertas de clima en este dispositivo.",
     "Notifications are on for this device.": "Las notificaciones están activadas en este dispositivo.",
     "Turn on notifications": "Activar notificaciones",
-    "Turn off": "Desactivar",
-    "Offline — save it to send when the connection comes back": "Sin conexión — guardala para subirla cuando vuelva la señal",
-    "Offline form": "Formulario sin conexión"
+    "Turn off": "Desactivar"
 }

@@ -113,7 +113,7 @@ class PwaOfflineTest extends TestCase
         $this->assertStringContainsString("addEventListener('offline'", $html);
         $this->assertStringContainsString("addEventListener('online'", $html);
         $this->assertStringContainsString("aria-live", $html);
-        $this->assertStringContainsString('Sin conexión — los cambios no se envían hasta que vuelva la señal', $html);
+        $this->assertStringContainsString('Sin conexión — esperando reconexión para actualizar datos', $html);
         // El fallo de un request de Livewire sin red también avisa.
         $this->assertStringContainsString("indexOf('/livewire') !== -1", $html);
     }

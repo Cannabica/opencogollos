@@ -190,7 +190,7 @@
     "You are offline": "Estás sin conexión",
     "We could not reach the server. When the connection comes back, try again.": "No pudimos conectarnos con el servidor. Cuando vuelva la señal, probá de nuevo.",
     "Retry": "Reintentar",
-    "Offline — changes will not be saved": "Sin conexión — los cambios no se envían hasta que vuelva la señal",
+    "Offline — changes will not be saved": "Sin conexión — esperando reconexión para actualizar datos",
     "Draft recovered — you can keep editing where you left off": "Borrador recuperado — podés seguir donde lo dejaste",
     "Discard draft": "Descartar borrador",
     "Notifications on your phone": "Notificaciones en el celular",

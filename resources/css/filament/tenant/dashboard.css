@@ -2645,3 +2645,156 @@ input[type="checkbox"].fi-checkbox-input:checked::after {
     border-color: rgba(255, 255, 255, 0.14);
     color: #8EBAEE;
 }
+
+/* ---------------------------------------------------------------------------
+   Mi Grupo (tenant page): cabecera de Tokens API y tablas de usuarios/tokens.
+   En escritorio se mantiene la tabla; en celular cada fila es una tarjeta con
+   todos los datos y botones visibles sin scroll horizontal.
+   --------------------------------------------------------------------------- */
+.grupo-tokens-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.grupo-tokens-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.grupo-tokens-input {
+    width: 16rem;
+}
+
+.grupo-tokens-form > .fi-btn {
+    white-space: nowrap;
+}
+
+.grupo-token-nuevo-fila {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.grupo-token-botones {
+    display: flex;
+    gap: 0.5rem;
+    flex: 0 0 auto;
+}
+
+.grupo-acciones {
+    display: flex;
+    gap: 0.5rem;
+}
+
+@media (max-width: 767px) {
+    .grupo-tokens-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .grupo-tokens-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .grupo-tokens-input {
+        width: 100% !important;
+    }
+
+    .grupo-tokens-form > .fi-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .grupo-token-nuevo-fila {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .grupo-token-input {
+        width: 100%;
+    }
+
+    .grupo-token-botones {
+        width: 100%;
+    }
+
+    .grupo-token-botones > button {
+        flex: 1 1 0;
+        display: flex;
+        justify-content: center;
+    }
+
+    .grupo-token-aviso {
+        padding-left: 1rem !important;
+    }
+
+    .grupo-tabla {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .grupo-tabla thead {
+        display: none;
+    }
+
+    .grupo-tabla tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .grupo-tabla tbody > tr {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        padding: 0.75rem;
+        border: 1px solid rgba(0, 0, 0, 0.08) !important;
+        border-radius: 0.5rem;
+        background: rgba(0, 0, 0, 0.015);
+    }
+
+    .dark .grupo-tabla tbody > tr {
+        border-color: rgba(255, 255, 255, 0.1) !important;
+        background: rgba(255, 255, 255, 0.03);
+    }
+
+    .grupo-tabla tbody > tr > td {
+        display: block !important;
+        width: auto !important;
+        padding: 0 !important;
+        white-space: normal !important;
+        border: 0 !important;
+    }
+
+    .grupo-tabla td.grupo-celda-con-label::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.15rem;
+        font-size: 0.65rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: #6b7280;
+    }
+
+    .dark .grupo-tabla td.grupo-celda-con-label::before {
+        color: #9ca3af;
+    }
+
+    .grupo-tabla .fi-badge {
+        max-width: 100%;
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    .grupo-tabla .grupo-acciones {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+}

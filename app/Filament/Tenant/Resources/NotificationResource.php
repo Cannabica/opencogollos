@@ -60,6 +60,8 @@ class NotificationResource extends Resource
                     ->description(fn($record) => new HtmlString(str($record->data['body'] ?? '')->inlineMarkdown()), position: 'below')
                     ->wrap()
                     ->html()
+                    // En celular la columna necesita ancho mínimo legible (ver dashboard.css .notif-titulo)
+                    ->extraCellAttributes(['class' => 'notif-titulo'])
                     ->getStateUsing(fn($record) => $record->data['title'] ?? ''),
 
                 TextColumn::make('created_at')

@@ -192,6 +192,13 @@ class TenantPanelProvider extends PanelProvider
                 \App\Http\Middleware\CheckPasswordChange::class,
                 \App\Http\Middleware\CheckTenantActivation::class,
             ], isPersistent: true)
-            ->databaseNotifications();
+            ->databaseNotifications()
+            // En celular, el sidebar de Filament arranca abierto (persist(true)) y tapa el
+            // contenido en la primera visita. Antes de que Alpine hidrate el store, lo dejamos
+            // cerrado por defecto en pantallas chicas; en escritorio sigue abierto como siempre.
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::HEAD_END,
+                fn (): string => '<script data-navigate-once>if (window.innerWidth < 1024 && localStorage.getItem("isOpen") === null) { localStorage.setItem("isOpen", "false"); }</script>',
+            );
     }
 }

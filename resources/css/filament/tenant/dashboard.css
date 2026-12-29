@@ -1336,6 +1336,23 @@ input[type="checkbox"].fi-checkbox-input:checked::after {
     .fi-badge {
         @apply text-xs px-2 py-1;
     }
+
+    /* Centro de notificaciones: la columna del texto no debe quedar aplastada */
+    .fi-ta-cell.notif-titulo {
+        min-width: 14rem;
+        max-width: 16rem;
+    }
+
+    /* Acciones de fila e íconos con área de toque cómoda en celular */
+    .fi-ta-actions .fi-icon-btn {
+        min-width: 2rem;
+        min-height: 2rem;
+    }
+
+    .fi-ta-actions .fi-link {
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+    }
 }
 
 /* Mejoras para la vista de detalles */

@@ -87,6 +87,10 @@
             @endif
         </div>
 
+        {{-- PWA instalable: la tarjeta se oculta sola si la app ya está instalada o si la cerraron --}}
+        @include('filament.tenant.pages.partials.install-card')
+        @include('filament.tenant.pages.partials.push-toggle')
+
         {{-- Primeros pasos: guía corta y descartable (se recuerda si la cerraste) --}}
         <div class="primeros-pasos" x-data="{
                 abierto: localStorage.getItem('oi_primeros_pasos') !== 'cerrado',
@@ -103,45 +107,55 @@
 
                 <div class="primeros-pasos-tira">
                     <a href="/tenant/tutorials/telegram-bot" class="paso">
-                        <img src="/images/tutorials/telegram-bot.png" alt="">
+                        <img src="/images/tutorials/telegram-bot.webp" alt="" loading="lazy" width="640" height="640" decoding="async">
                         <div>
                             <h4>Configurar el bot de Telegram</h4>
                             <p>Recibí avisos y alertas en el celular.</p>
                         </div>
                     </a>
                     <a href="/tenant/indoors/create" class="paso">
-                        <img src="/images/tutorial01.png" alt="">
+                        <img src="/images/tutorial01.webp" alt="" loading="lazy" width="640" height="640" decoding="async">
                         <div>
                             <h4>Configurar tu lugar</h4>
                             <p>Dimensiones, luces y ventilación.</p>
                         </div>
                     </a>
                     <a href="/tenant/seeds" class="paso">
-                        <img src="/images/tutorial02.png" alt="">
+                        <img src="/images/tutorial02.webp" alt="" loading="lazy" width="640" height="640" decoding="async">
                         <div>
                             <h4>Revisá las semillas</h4>
                             <p>Listado precargado, por tipo y CBD/THC.</p>
                         </div>
                     </a>
                     <a href="/tenant/seeds/create" class="paso">
-                        <img src="/images/tutorial03.png" alt="">
+                        <img src="/images/tutorial03.webp" alt="" loading="lazy" width="640" height="640" decoding="async">
                         <div>
                             <h4>Cargar tus semillas</h4>
                             <p>Tipo, floración y proporciones.</p>
                         </div>
                     </a>
                     <a href="/tenant/plants/create" class="paso">
-                        <img src="/images/tutorial04.png" alt="">
+                        <img src="/images/tutorial04.webp" alt="" loading="lazy" width="640" height="640" decoding="async">
                         <div>
                             <h4>Registrar tus plantas</h4>
                             <p>Fechas, macetas y sustratos.</p>
                         </div>
                     </a>
                     <a href="/tenant/actions/create" class="paso">
-                        <img src="/images/tutorial05.png" alt="">
+                        <img src="/images/tutorial05.webp" alt="" loading="lazy" width="640" height="640" decoding="async">
                         <div>
                             <h4>Primer cuidado</h4>
                             <p>Riegos, podas y aplicaciones.</p>
+                        </div>
+                    </a>
+                    {{-- PWA: cómo dejarla instalada en el celular. Es una tarjeta más de la
+                         tira: la miniatura es la ilustración procedural (SVG inline, sin
+                         archivo), la misma familia que la portada del tutorial. --}}
+                    <a href="/tenant/tutorials/instalar-app" class="paso">
+                        <span class="paso-ilustracion">{!! \App\Support\Pwa\TutorialCover::icon('instalar-app') !!}</span>
+                        <div>
+                            <h4>{{ __('How to install the app') }}</h4>
+                            <p>Un ícono en la pantalla del celular.</p>
                         </div>
                     </a>
                 </div>

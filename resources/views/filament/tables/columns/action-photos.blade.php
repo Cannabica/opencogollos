@@ -5,8 +5,12 @@
     $paths = $imageData === null ? [] : (is_array($imageData) ? $imageData : [$imageData]);
     $fotos = [];
     foreach ($paths as $p) {
+        // Ruta relativa (/storage/...) y no Storage::url(): el disk public arma la URL con
+        // APP_URL, y en QA (APP_URL = http://localhost:8090) el panel abierto por el túnel
+        // quedaba con fotos apuntando a localhost — Chrome en el celular lo frena con el
+        // aviso de «dispositivos cercanos» y las fotos no cargaban.
         if ($p && \Illuminate\Support\Facades\Storage::disk('public')->exists($p)) {
-            $fotos[] = \Illuminate\Support\Facades\Storage::disk('public')->url($p);
+            $fotos[] = '/storage/' . ltrim($p, '/');
         }
     }
 @endphp

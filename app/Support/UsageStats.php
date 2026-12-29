@@ -28,6 +28,10 @@ class UsageStats
                 ->distinct()
                 ->count('tenant_id'),
             'actions7d' => Action::query()->where('action_date', '>=', $since7d)->count(),
+            'mobile7d' => UsageEvent::query()
+                ->where('created_at', '>=', $since7d)
+                ->where('is_mobile', true)
+                ->count(),
         ];
     }
 

@@ -96,7 +96,7 @@ class TenantPanelProvider extends PanelProvider
                 \App\Filament\Tenant\Pages\PasswordChange::class,
             ])
             ->databaseNotifications()
-            ->databaseNotificationsPolling('10s')
+            ->databaseNotificationsPolling('30s')
             ->colors([
                 'primary' => [
                     50 => '239, 245, 252', // #EFF5FC
@@ -193,12 +193,19 @@ class TenantPanelProvider extends PanelProvider
                 \App\Http\Middleware\CheckTenantActivation::class,
             ], isPersistent: true)
             ->databaseNotifications()
-            // En celular, el sidebar de Filament arranca abierto (persist(true)) y tapa el
-            // contenido en la primera visita. Antes de que Alpine hidrate el store, lo dejamos
-            // cerrado por defecto en pantallas chicas; en escritorio sigue abierto como siempre.
+            // En celular, el sidebar de Filament queda abierto (persist(true)) y en móvil no
+            // trae botón para cerrarlo (el de Filament es sólo de escritorio): si el usuario lo
+            // abre una vez, queda persistido abierto y tapa la pantalla en cada carga. Antes de
+            // que Alpine hidrate el store lo forzamos cerrado en pantallas chicas; en escritorio
+            // sigue abierto como siempre. Estando abierto, se cierra tocando afuera (el fondo).
             ->renderHook(
                 \Filament\View\PanelsRenderHook::HEAD_END,
-                fn (): string => '<script data-navigate-once>if (window.innerWidth < 1024 && localStorage.getItem("isOpen") === null) { localStorage.setItem("isOpen", "false"); }</script>',
+                fn (): string => '<script data-navigate-once>if (window.innerWidth < 1024) { localStorage.setItem("isOpen", "false"); }</script>',
+            )
+            // En el celular el menú abierto se cierra tocando afuera (el fondo).
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::BODY_START,
+                fn (): string => '<div x-data x-show="$store.sidebar.isOpen" x-on:click="$store.sidebar.close()" style="position:fixed;inset:0;z-index:20;background:rgba(2,6,23,.4)" class="lg:hidden"></div>',
             );
     }
 }

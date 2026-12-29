@@ -22,6 +22,11 @@ class UsageEvent extends Model
         'route_name',
         'module',
         'action',
+        'is_mobile',
+    ];
+
+    protected $casts = [
+        'is_mobile' => 'boolean',
     ];
 
     public function tenant(): BelongsTo

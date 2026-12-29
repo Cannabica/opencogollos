@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\UsageEvent;
+use App\Support\MobileDetect;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -18,6 +19,9 @@ class LogUsageMiddleware
      * recursos): filament.{panel}.{resources|pages}.{slug}[.{action}].
      * Las rutas de auth (login/register/logout) no matchean el patrón
      * resources|pages y los POST de Livewire no pasan por este stack.
+     *
+     * `is_mobile` sale del User-Agent (booleano, sin guardar el UA): sirve para
+     * saber cuánto del uso real llega desde el celular.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -50,6 +54,7 @@ class LogUsageMiddleware
                 'route_name' => $routeName,
                 'module' => $module,
                 'action' => $action,
+                'is_mobile' => MobileDetect::fromUserAgent($request->userAgent()),
             ]);
         } catch (\Throwable $e) {
             // La telemetría nunca debe tumbar una request.

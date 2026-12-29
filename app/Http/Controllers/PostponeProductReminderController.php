@@ -7,6 +7,7 @@ use App\Models\User;
 use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Reprograma el recordatorio de aplicación de producto: la acción "Posponer" de la
@@ -27,6 +28,14 @@ class PostponeProductReminderController extends Controller
 
     public function __invoke(Request $request, string $type, int $count, int $action): RedirectResponse
     {
+        // La firma es la autorización. Se aceptan las dos formas: relativa (la que genera el
+        // job, independiente del host) y absoluta (las notificaciones ya guardadas con URL
+        // completa). Antes la validaba el middleware `signed`, pero ese sólo mira la absoluta.
+        abort_unless(
+            URL::hasValidSignature($request, false) || URL::hasValidSignature($request, true),
+            403
+        );
+
         $user = $request->user();
 
         abort_if(! $user instanceof User, 403);

@@ -68,6 +68,35 @@ class ServiceWorker
      * hasta que el usuario entre a la app con red. Por eso la versión también mira el
      * contenido de esas vistas.
      */
+    /**
+     * Script mínimo que se agrega a una copia guardada (sin red) de una pantalla del panel
+     * que sea anterior a un cambio del marco: en el celular el menú lateral no trae botón
+     * para cerrarse y queda abierto tapando todo. Cierra el menú y agrega el botón; si la
+     * página ya lo trae, no hace nada.
+     */
+    public static function ajusteSinRed(): string
+    {
+        return <<<'JS'
+<script data-oi-ajuste="1">(function(){function ir(){try{
+if(window.innerWidth>=1024){return;}
+try{localStorage.setItem("isOpen","false");}catch(e){}
+var A=window.Alpine&&window.Alpine.store&&window.Alpine.store("sidebar");
+if(A&&A.close&&A.isOpen){A.close();}
+var sb=document.querySelector(".fi-sidebar");
+if(sb&&sb.className.indexOf("fi-sidebar-open")!==-1&&!(A&&A.close)){sb.style.transform="translateX(-100%)";}
+var nav=document.querySelector(".fi-sidebar-nav");
+if(!nav||document.getElementById("oi-cerrar-menu")){return;}
+var botones=nav.querySelectorAll("button");
+for(var i=0;i<botones.length;i++){if(botones[i].getAttribute("aria-label")==="Cerrar menú"){return;}}
+var b=document.createElement("button");b.id="oi-cerrar-menu";b.type="button";b.setAttribute("aria-label","Cerrar menú");
+b.textContent="\u2715 Cerrar menú";
+b.style.cssText="min-height:44px;display:inline-flex;align-items:center;gap:.5rem;margin-bottom:.75rem;padding:0 .75rem;border:1px solid #d1d5db;border-radius:.5rem;background:#fff;color:#374151;font-size:.875rem;font-weight:600;cursor:pointer";
+b.addEventListener("click",function(){var s=window.Alpine&&window.Alpine.store&&window.Alpine.store("sidebar");if(s&&s.close){s.close();}if(sb){sb.style.transform="";sb.classList.remove("fi-sidebar-open");}});
+nav.insertBefore(b,nav.firstChild);
+}catch(e){}}if(document.readyState==="complete"){setTimeout(ir,50);}else{window.addEventListener("load",function(){setTimeout(ir,150);});}})();</script>
+JS;
+    }
+
     public static function version(): string
     {
         $semilla = implode('|', self::precache());
@@ -93,6 +122,7 @@ class ServiceWorker
         $precache = json_encode(self::precache(), JSON_UNESCAPED_SLASHES);
         $offline = self::OFFLINE_URL;
         $offlineAccion = self::OFFLINE_ACTION_URL;
+        $ajuste = json_encode(self::ajusteSinRed(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         return <<<JS
 /* Service worker de la PWA — generado por App\\Support\\Pwa\\ServiceWorker. */
@@ -119,9 +149,32 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(
-                keys.filter((k) => k !== CACHE && !k.endsWith(VERSION)).map((k) => caches.delete(k))
-            ))
+            .then(async (keys) => {
+                const viejos = keys.filter((k) => k !== CACHE && !k.endsWith(VERSION));
+                const nuevo = await caches.open(CACHE);
+                for (const k of viejos) {
+                    // Las páginas ya visitadas pasan a la versión nueva antes de tirar el
+                    // caché viejo: al cambiar el build, sin esto el usuario se quedaba sin
+                    // ninguna pantalla del panel sin red hasta volver a entrar con señal.
+                    try {
+                        const viejo = await caches.open(k);
+                        const claves = await viejo.keys();
+                        for (const req of claves) {
+                            const ruta = new URL(req.url).pathname;
+                            if (PRECACHE.includes(ruta)) {
+                                continue;
+                            }
+                            if (!(await nuevo.match(req))) {
+                                const res = await viejo.match(req);
+                                if (res) {
+                                    await nuevo.put(req, res);
+                                }
+                            }
+                        }
+                    } catch (e) {}
+                    await caches.delete(k);
+                }
+            })
             .then(() => self.clients.claim())
     );
 });
@@ -171,6 +224,30 @@ self.addEventListener('notificationclick', (event) => {
     );
 });
 
+// Ajuste que se mete en la copia guardada de una pantalla del panel que sea anterior a
+// un cambio del marco (como el botón para cerrar el menú en el celular): si no, sin red
+// esa copia queda con el menú abierto tapando todo y no se puede cerrar.
+const AJUSTE_SIN_RED = {$ajuste};
+
+// Mete el ajuste en una copia guardada de una pantalla del panel (HTML).
+function arreglarCopiaGuardada(res) {
+    if (!res) {
+        return res;
+    }
+    const tipo = res.headers.get('content-type') || '';
+    if (tipo.indexOf('text/html') === -1) {
+        return res;
+    }
+    return res.text().then((html) => {
+        if (html.indexOf('fi-sidebar') === -1 || html.indexOf('oi-cerrar-menu') !== -1) {
+            return new Response(html, { status: res.status, headers: res.headers });
+        }
+        const corte = html.lastIndexOf('</body>');
+        const conAjuste = corte === -1 ? html + AJUSTE_SIN_RED : html.slice(0, corte) + AJUSTE_SIN_RED + html.slice(corte);
+        return new Response(conAjuste, { status: res.status, headers: res.headers });
+    });
+}
+
 self.addEventListener('fetch', (event) => {
     const req = event.request;
 
@@ -203,7 +280,7 @@ self.addEventListener('fetch', (event) => {
                         .reduce((previo, ruta) => previo.then((res) => res || cache.match(ruta)), Promise.resolve())
                         .then((res) => res || cache.match(url.pathname))
                         .then((res) => res || cache.match(OFFLINE_URL));
-                }))
+                }).then((res) => arreglarCopiaGuardada(res)))
                 .then((res) => res || Response.error())
         );
         return;

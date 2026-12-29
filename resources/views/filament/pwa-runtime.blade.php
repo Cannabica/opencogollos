@@ -15,7 +15,17 @@
 (function () {
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
-            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+            navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function (reg) {
+                // Al entrar con red, buscar si hay versión nueva del worker (sino el celular
+                // puede quedarse hasta 24 h con la copia vieja de las pantallas sin conexión).
+                try {
+                    var ultima = parseInt(localStorage.getItem('oi_sw_update') || '0', 10);
+                    if (Date.now() - ultima > 3600 * 1000) {
+                        localStorage.setItem('oi_sw_update', String(Date.now()));
+                        reg.update().catch(function () {});
+                    }
+                } catch (e) {}
+            }).catch(function () {});
         });
     }
 

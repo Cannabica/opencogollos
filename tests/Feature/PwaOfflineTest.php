@@ -26,6 +26,12 @@ class PwaOfflineTest extends TestCase
         $js = (string) $response->getContent();
         $this->assertStringContainsString('SKIP_WAITING', $js);
         $this->assertStringContainsString('self.skipWaiting()', $js);
+
+        // Al activar una versión nueva no se tiran las pantallas ya guardadas (migran al
+        // caché nuevo) y, si una copia guardada es anterior al botón de cerrar el menú en
+        // el celular, el worker le agrega el ajuste para que el menú no quede abierto.
+        $this->assertStringContainsString('nuevo.match(req)', $js);
+        $this->assertStringContainsString('data-oi-ajuste', $js);
     }
 
     public function test_el_service_worker_precachea_offline_iconos_y_assets_del_build(): void

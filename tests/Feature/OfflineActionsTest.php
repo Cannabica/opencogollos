@@ -325,8 +325,8 @@ class OfflineActionsTest extends TestCase
         // En pantallas chicas el store de Alpine arranca cerrado aunque haya quedado abierto
         // persistido en el celular (si no, el menú tapa todo y en móvil Filament no trae botón).
         $this->assertStringContainsString('if (window.innerWidth < 1024) { localStorage.setItem("isOpen", "false"); }', $html);
-        // El menú abierto tiene su botón para cerrarlo y el fondo que también lo cierra.
-        $this->assertStringContainsString('Cerrar menú', $html);
+        // El menú abierto se cierra tocando afuera (el fondo), sin botón extra en el menú.
         $this->assertStringContainsString('$store.sidebar.close()', $html);
+        $this->assertStringNotContainsString('Cerrar menú', $html);
     }
 }

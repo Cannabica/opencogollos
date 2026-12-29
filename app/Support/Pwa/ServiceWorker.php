@@ -74,6 +74,12 @@ class ServiceWorker
      * para cerrarse y queda abierto tapando todo. Cierra el menú y agrega el botón; si la
      * página ya lo trae, no hace nada.
      */
+    /**
+     * Script mínimo que se agrega a una copia guardada (sin red) de una pantalla del panel
+     * que sea anterior a un cambio del marco: en el celular el menú lateral queda abierto y
+     * no se puede cerrar. Lo cierra (y el toque afuera lo sigue cerrando); si la página ya
+     * trae el arreglo, no hace nada.
+     */
     public static function ajusteSinRed(): string
     {
         return <<<'JS'
@@ -84,15 +90,6 @@ var A=window.Alpine&&window.Alpine.store&&window.Alpine.store("sidebar");
 if(A&&A.close&&A.isOpen){A.close();}
 var sb=document.querySelector(".fi-sidebar");
 if(sb&&sb.className.indexOf("fi-sidebar-open")!==-1&&!(A&&A.close)){sb.style.transform="translateX(-100%)";}
-var nav=document.querySelector(".fi-sidebar-nav");
-if(!nav||document.getElementById("oi-cerrar-menu")){return;}
-var botones=nav.querySelectorAll("button");
-for(var i=0;i<botones.length;i++){if(botones[i].getAttribute("aria-label")==="Cerrar menú"){return;}}
-var b=document.createElement("button");b.id="oi-cerrar-menu";b.type="button";b.setAttribute("aria-label","Cerrar menú");
-b.textContent="\u2715 Cerrar menú";
-b.style.cssText="min-height:44px;display:inline-flex;align-items:center;gap:.5rem;margin-bottom:.75rem;padding:0 .75rem;border:1px solid #d1d5db;border-radius:.5rem;background:#fff;color:#374151;font-size:.875rem;font-weight:600;cursor:pointer";
-b.addEventListener("click",function(){var s=window.Alpine&&window.Alpine.store&&window.Alpine.store("sidebar");if(s&&s.close){s.close();}if(sb){sb.style.transform="";sb.classList.remove("fi-sidebar-open");}});
-nav.insertBefore(b,nav.firstChild);
 }catch(e){}}if(document.readyState==="complete"){setTimeout(ir,50);}else{window.addEventListener("load",function(){setTimeout(ir,150);});}})();</script>
 JS;
     }

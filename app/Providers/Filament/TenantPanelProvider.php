@@ -197,17 +197,12 @@ class TenantPanelProvider extends PanelProvider
             // trae botón para cerrarlo (el de Filament es sólo de escritorio): si el usuario lo
             // abre una vez, queda persistido abierto y tapa la pantalla en cada carga. Antes de
             // que Alpine hidrate el store lo forzamos cerrado en pantallas chicas; en escritorio
-            // sigue abierto como siempre. El botón de cerrar va en el hook de abajo.
+            // sigue abierto como siempre. Estando abierto, se cierra tocando afuera (el fondo).
             ->renderHook(
                 \Filament\View\PanelsRenderHook::HEAD_END,
                 fn (): string => '<script data-navigate-once>if (window.innerWidth < 1024) { localStorage.setItem("isOpen", "false"); }</script>',
             )
-            // En el celular el menú abierto necesita una forma de cerrarse: el botón va en
-            // la barra lateral y el toque afuera (fondo) también lo cierra.
-            ->renderHook(
-                \Filament\View\PanelsRenderHook::SIDEBAR_NAV_START,
-                fn (): string => view('filament.partials.cerrar-menu-movil')->render(),
-            )
+            // En el celular el menú abierto se cierra tocando afuera (el fondo).
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_START,
                 fn (): string => '<div x-data x-show="$store.sidebar.isOpen" x-on:click="$store.sidebar.close()" style="position:fixed;inset:0;z-index:20;background:rgba(2,6,23,.4)" class="lg:hidden"></div>',

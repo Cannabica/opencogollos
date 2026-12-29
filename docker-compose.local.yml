@@ -17,6 +17,13 @@ services:
     depends_on:
       - php
       - mailpit
+    # `php_fastcgi php:9000` resuelve el nombre por el DNS interno de Docker (127.0.0.11). Con el
+    # host cargado ese DNS puede tardar >5 s, el resolver de Go corta con `lookup php: i/o timeout`
+    # y Caddy contesta 502 en `POST /livewire/update`: los desplegables searchable (p. ej. Plan de
+    # cultivo) aparecen vacíos. Se le da margen al resolver (dns_opt) y al dial (ver Caddyfile.local).
+    dns_opt:
+      - timeout:15
+      - attempts:4
 
   php:
     build:

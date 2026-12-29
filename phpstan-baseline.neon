@@ -36,11 +36,6 @@ parameters:
 			path: app/Console/Commands/Telegram/WebhookSetupCommand.php
 
 		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 1
-			path: app/Filament/Pages/Dashboard.php
-
-		-
 			message: "#^Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model\\:\\:\\$id\\.$#"
 			count: 1
 			path: app/Filament/Resources/CropPlanResource.php
@@ -211,11 +206,6 @@ parameters:
 			path: app/Filament/Tenant/Resources/PlantsResource.php
 
 		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 1
-			path: app/Filament/Tenant/Resources/PlantsResource/Pages/ListPlants.php
-
-		-
 			message: "#^Access to an undefined property Illuminate\\\\Database\\\\Eloquent\\\\Model\\:\\:\\$id\\.$#"
 			count: 1
 			path: app/Filament/Tenant/Resources/PlantsResource/RelationManagers/ActionsRelationManager.php
@@ -256,11 +246,6 @@ parameters:
 			path: app/Filament/Tenant/Widgets/ActionsChartWidget.php
 
 		-
-			message: "#^Relation 'action_type' is not found in App\\\\Models\\\\Action model\\.$#"
-			count: 1
-			path: app/Filament/Tenant/Widgets/ActionsTimelineWidget.php
-
-		-
 			message: "#^Access to an undefined property App\\\\Models\\\\Action\\:\\:\\$day_of_week\\.$#"
 			count: 1
 			path: app/Filament/Tenant/Widgets/ActivityHeatmapWidget.php
@@ -276,59 +261,9 @@ parameters:
 			path: app/Filament/Tenant/Widgets/ActivityHeatmapWidget.php
 
 		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 1
-			path: app/Filament/Tenant/Widgets/PlantList.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Indoor\\:\\:\\$plants\\.$#"
-			count: 1
-			path: app/Filament/Tenant/Widgets/PlantStatesByIndoorWidget.php
-
-		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 1
-			path: app/Filament/Tenant/Widgets/PlantStatesByIndoorWidget.php
-
-		-
-			message: "#^Relation 'plants' is not found in App\\\\Models\\\\Indoor model\\.$#"
-			count: 1
-			path: app/Filament/Tenant/Widgets/PlantStatesByIndoorWidget.php
-
-		-
 			message: "#^Attribute class App\\\\Filament\\\\Tenant\\\\Widgets\\\\Livewire\\\\Attributes\\\\On does not exist\\.$#"
 			count: 1
 			path: app/Filament/Tenant/Widgets/ProductNotificationsWidget.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Action\\:\\:\\$indoor\\.$#"
-			count: 1
-			path: app/Filament/Tenant/Widgets/UpcomingNotificationsWidget.php
-
-		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Action model\\.$#"
-			count: 1
-			path: app/Filament/Tenant/Widgets/UpcomingNotificationsWidget.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Plant\\|Illuminate\\\\Database\\\\Eloquent\\\\Collection\\<int, App\\\\Models\\\\Plant\\>\\:\\:\\$indoor\\.$#"
-			count: 1
-			path: app/Http/Controllers/PlantController.php
-
-		-
-			message: "#^Relation 'actions' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 1
-			path: app/Http/Controllers/PlantController.php
-
-		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 3
-			path: app/Http/Controllers/PlantController.php
-
-		-
-			message: "#^Relation 'seedType' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 2
-			path: app/Http/Controllers/PlantController.php
 
 		-
 			message: "#^Access to an undefined property Illuminate\\\\Contracts\\\\Auth\\\\Authenticatable\\:\\:\\$tenant_id\\.$#"
@@ -344,16 +279,6 @@ parameters:
 			message: "#^Access to an undefined property App\\\\Models\\\\ApiToken\\:\\:\\$tenant\\.$#"
 			count: 1
 			path: app/Http/Middleware/TenantTokenMiddleware.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Action\\:\\:\\$indoor\\.$#"
-			count: 2
-			path: app/Jobs/SendDelayedProductNotification.php
-
-		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Action model\\.$#"
-			count: 1
-			path: app/Jobs/SendDelayedProductNotification.php
 
 		-
 			message: "#^Access to an undefined property App\\\\Models\\\\User\\:\\:\\$plants_per_cycle\\.$#"
@@ -436,22 +361,7 @@ parameters:
 			path: app/Support/UsageStats.php
 
 		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Action\\:\\:\\$action_type\\.$#"
-			count: 1
-			path: app/Telegram/Commands/ActionDetailsCommand.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Action\\:\\:\\$indoor\\.$#"
-			count: 1
-			path: app/Telegram/Commands/ActionDetailsCommand.php
-
-		-
 			message: "#^Access to an undefined property App\\\\Models\\\\Action\\:\\:\\$user\\.$#"
-			count: 1
-			path: app/Telegram/Commands/ActionDetailsCommand.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Plant\\:\\:\\$seedType\\.$#"
 			count: 1
 			path: app/Telegram/Commands/ActionDetailsCommand.php
 
@@ -466,33 +376,8 @@ parameters:
 			path: app/Telegram/Commands/ActionDetailsCommand.php
 
 		-
-			message: "#^Relation 'action_type' is not found in App\\\\Models\\\\Action model\\.$#"
-			count: 1
-			path: app/Telegram/Commands/ActionDetailsCommand.php
-
-		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Action model\\.$#"
-			count: 1
-			path: app/Telegram/Commands/ActionDetailsCommand.php
-
-		-
-			message: "#^Access to an undefined property object\\:\\:\\$plants\\.$#"
-			count: 2
-			path: app/Telegram/Commands/ActionsListCommand.php
-
-		-
 			message: "#^Call to an undefined method Illuminate\\\\Support\\\\Collection\\:\\:getFrom\\(\\)\\.$#"
-			count: 2
-			path: app/Telegram/Commands/ActionsListCommand.php
-
-		-
-			message: "#^Call to an undefined method Telegram\\\\Bot\\\\Objects\\\\Update\\:\\:getUpdateId\\(\\)\\.$#"
-			count: 2
-			path: app/Telegram/Commands/ActionsListCommand.php
-
-		-
-			message: "#^Using nullsafe method call on non\\-nullable type Telegram\\\\Bot\\\\Objects\\\\Update\\. Use \\-\\> instead\\.$#"
-			count: 2
+			count: 1
 			path: app/Telegram/Commands/ActionsListCommand.php
 
 		-
@@ -516,54 +401,9 @@ parameters:
 			path: app/Telegram/Commands/AuthCommand.php
 
 		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Indoor\\:\\:\\$plants\\.$#"
-			count: 1
-			path: app/Telegram/Commands/CallbackHandlerCommand.php
-
-		-
 			message: "#^Access to an undefined property Telegram\\\\Bot\\\\Objects\\\\Update\\:\\:\\$callback_query\\.$#"
 			count: 1
 			path: app/Telegram/Commands/CallbackHandlerCommand.php
-
-		-
-			message: "#^Comparison operation \"\\<\" between 0 and int\\<1, max\\> is always true\\.$#"
-			count: 1
-			path: app/Telegram/Commands/CallbackHandlerCommand.php
-
-		-
-			message: "#^Comparison operation \"\\>\" between 0 and 0 is always false\\.$#"
-			count: 1
-			path: app/Telegram/Commands/CallbackHandlerCommand.php
-
-		-
-			message: "#^Relation 'plants' is not found in App\\\\Models\\\\Indoor model\\.$#"
-			count: 1
-			path: app/Telegram/Commands/CallbackHandlerCommand.php
-
-		-
-			message: "#^Variable \\$navButtons in empty\\(\\) always exists and is not falsy\\.$#"
-			count: 1
-			path: app/Telegram/Commands/CallbackHandlerCommand.php
-
-		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 4
-			path: app/Telegram/Commands/CallbackHandlerCommand.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Indoor\\:\\:\\$actions\\.$#"
-			count: 2
-			path: app/Telegram/Commands/IndoorDetailsCommand.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Indoor\\:\\:\\$hygrometer\\.$#"
-			count: 1
-			path: app/Telegram/Commands/IndoorDetailsCommand.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Indoor\\:\\:\\$plants\\.$#"
-			count: 2
-			path: app/Telegram/Commands/IndoorDetailsCommand.php
 
 		-
 			message: "#^Call to an undefined method Illuminate\\\\Support\\\\Collection\\:\\:getFrom\\(\\)\\.$#"
@@ -572,21 +412,6 @@ parameters:
 
 		-
 			message: "#^Call to an undefined method Telegram\\\\Bot\\\\Objects\\\\Update\\:\\:getUpdateId\\(\\)\\.$#"
-			count: 1
-			path: app/Telegram/Commands/IndoorDetailsCommand.php
-
-		-
-			message: "#^Parameter \\#1 \\$string of function htmlspecialchars expects string, float given\\.$#"
-			count: 3
-			path: app/Telegram/Commands/IndoorDetailsCommand.php
-
-		-
-			message: "#^Relation 'actions' is not found in App\\\\Models\\\\Indoor model\\.$#"
-			count: 1
-			path: app/Telegram/Commands/IndoorDetailsCommand.php
-
-		-
-			message: "#^Relation 'plants' is not found in App\\\\Models\\\\Indoor model\\.$#"
 			count: 1
 			path: app/Telegram/Commands/IndoorDetailsCommand.php
 
@@ -621,23 +446,8 @@ parameters:
 			path: app/Telegram/Commands/PhotoHandlerCommand.php
 
 		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Action\\:\\:\\$action_type\\.$#"
-			count: 2
-			path: app/Telegram/Commands/PlantDetailsCommand.php
-
-		-
 			message: "#^Access to an undefined property App\\\\Models\\\\Action\\:\\:\\$count\\.$#"
 			count: 2
-			path: app/Telegram/Commands/PlantDetailsCommand.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Plant\\:\\:\\$indoor\\.$#"
-			count: 1
-			path: app/Telegram/Commands/PlantDetailsCommand.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Plant\\:\\:\\$seedType\\.$#"
-			count: 1
 			path: app/Telegram/Commands/PlantDetailsCommand.php
 
 		-
@@ -651,47 +461,7 @@ parameters:
 			path: app/Telegram/Commands/PlantDetailsCommand.php
 
 		-
-			message: "#^Parameter \\#1 \\$string of function htmlspecialchars expects string, int given\\.$#"
-			count: 1
-			path: app/Telegram/Commands/PlantDetailsCommand.php
-
-		-
-			message: "#^Parameter \\#1 \\$string of function htmlspecialchars expects string, int\\<min, \\-1\\>\\|int\\<1, max\\> given\\.$#"
-			count: 1
-			path: app/Telegram/Commands/PlantDetailsCommand.php
-
-		-
-			message: "#^Relation 'action_type' is not found in App\\\\Models\\\\Action model\\.$#"
-			count: 2
-			path: app/Telegram/Commands/PlantDetailsCommand.php
-
-		-
-			message: "#^Relation 'indoor' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 2
-			path: app/Telegram/Commands/PlantDetailsCommand.php
-
-		-
-			message: "#^Relation 'seedType' is not found in App\\\\Models\\\\Plant model\\.$#"
-			count: 1
-			path: app/Telegram/Commands/PlantDetailsCommand.php
-
-		-
 			message: "#^Call to an undefined method Illuminate\\\\Support\\\\Collection\\:\\:getFrom\\(\\)\\.$#"
-			count: 1
-			path: app/Telegram/Commands/PlantsListCommand.php
-
-		-
-			message: "#^Comparison operation \"\\<\" between 0 and int\\<1, max\\> is always true\\.$#"
-			count: 1
-			path: app/Telegram/Commands/PlantsListCommand.php
-
-		-
-			message: "#^Comparison operation \"\\>\" between 0 and 0 is always false\\.$#"
-			count: 1
-			path: app/Telegram/Commands/PlantsListCommand.php
-
-		-
-			message: "#^Variable \\$navButtons in empty\\(\\) always exists and is not falsy\\.$#"
 			count: 1
 			path: app/Telegram/Commands/PlantsListCommand.php
 
@@ -709,23 +479,3 @@ parameters:
 			message: "#^Call to an undefined method Illuminate\\\\Support\\\\Collection\\:\\:getFrom\\(\\)\\.$#"
 			count: 1
 			path: app/Telegram/Commands/TenantInfoCommand.php
-
-		-
-			message: "#^If condition is always true\\.$#"
-			count: 1
-			path: app/Telegram/Commands/TenantInfoCommand.php
-
-		-
-			message: "#^Parameter \\#1 \\$string of function htmlspecialchars expects string, int\\<min, \\-1\\>\\|int\\<1, max\\> given\\.$#"
-			count: 1
-			path: app/Telegram/Commands/TenantInfoCommand.php
-
-		-
-			message: "#^Access to an undefined property App\\\\Models\\\\Plant\\:\\:\\$indoor\\.$#"
-			count: 1
-			path: app/Utilities/PlantActions/RegisterPruning.php
-
-		-
-			message: "#^Relation 'action_type' is not found in App\\\\Models\\\\Action model\\.$#"
-			count: 1
-			path: app/Utilities/PlantActions/RegisterPruning.php

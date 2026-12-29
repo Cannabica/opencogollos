@@ -10,12 +10,15 @@ use Illuminate\Queue\SerializesModels;
 use App\Models\User;
 use App\Models\TelegramUserTenant;
 use App\Models\Action as ActionModel;
+use App\Support\ActionText;
+use App\Support\TelegramDate;
 use App\Support\TenantContext;
 use App\Notifications\ProductApplicationReminder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Filament\Notifications\Notification as FilamentNotification;
 use Filament\Notifications\Actions\Action as FilamentAction;
+use Telegram\Bot\Keyboard\Keyboard;
 use Telegram\Bot\Laravel\Facades\Telegram;
 
 class SendDelayedProductNotification implements ShouldQueue
@@ -35,6 +38,19 @@ class SendDelayedProductNotification implements ShouldQueue
         // El worker no tiene sesión: el job fija su grupo para que las consultas con `TenantScope`
         // (el `Action::find` de abajo) queden acotadas a este tenant y no lean la acción de otro.
         TenantContext::use($this->tenantId);
+
+        if ($this->actionId) {
+            $original = ActionModel::find($this->actionId);
+            $reminderStatus = $original?->data['product_application']['reminder_status'] ?? null;
+            if (in_array($reminderStatus, ['done', 'dismissed'], true)) {
+                Log::info('SendDelayedProductNotification skipped - reminder already handled', [
+                    'action_id' => $this->actionId,
+                    'status' => $reminderStatus,
+                ]);
+
+                return;
+            }
+        }
 
         Log::info('SendDelayedProductNotification handle - Starting', [
             'tenantId' => $this->tenantId
@@ -65,8 +81,10 @@ class SendDelayedProductNotification implements ShouldQueue
 
                             // Obtener observaciones/comentarios si existen
                             $observations = '';
-                            if (!empty($action->data['product_application']['observations'])) {
-                                $observations = "\n📝 *Observaciones:* " . $action->data['product_application']['observations'] . "\n";
+                            $appData = $action->data['product_application'] ?? [];
+                            $observationText = trim((string) ($appData['observation'] ?? $appData['observations'] ?? ''));
+                            if ($observationText !== '') {
+                                $observations = $observationText;
                             }
                         }
 
@@ -80,27 +98,52 @@ class SendDelayedProductNotification implements ShouldQueue
                     }
                 }
 
-                $message = "🌱 *¡Es momento de aplicar!* 🌱\n\n";
-                $message .= "Es momento de aplicar un producto de *{$this->applicationType}* sobre *{$this->plantsCount} plantas* en {$indoorName}.\n\n";
-                $message .= "⏰ *Recordatorio programado:* " . now()->format('d/m/Y H:i') . "\n";
+                $typeLabel = ActionText::applicationType($this->applicationType);
+                $plantsLabel = $this->plantsCount === 1 ? '1 planta' : $this->plantsCount.' plantas';
 
-                // Agregar observaciones si existen
-                if (!empty($observations)) {
-                    $message .= $observations;
+                $message = "🌱 <b>¡Es momento de aplicar!</b>\n\n";
+                $message .= 'Es momento de aplicar un producto de <b>'.e($typeLabel).'</b> sobre <b>'.$plantsLabel.'</b> en '.e($indoorName).".\n\n";
+                $message .= '⏰ <b>Recordatorio programado:</b> '.TelegramDate::now();
+
+                if (! empty($observations)) {
+                    $message .= "\n\n📝 <b>Nota:</b> ".e($observations);
                 }
 
                 if ($actionUrl) {
-                    $message .= "\n📋 [Ver detalles de la aplicación]($actionUrl)";
+                    $message .= "\n\n🔗 <a href=\"".e($actionUrl)."\">Ver en el panel web</a>";
                 }
 
-                $message .= "\n\n_🤖 Este es un recordatorio automático_";
+                $message .= "\n\n🤖 Recordatorio automático";
 
-                Telegram::sendMessage([
+                $params = [
                     'chat_id' => $telegramUser->telegram_user_id,
                     'text' => $message,
-                    'parse_mode' => 'Markdown',
-                    'disable_web_page_preview' => true
-                ]);
+                    'parse_mode' => 'HTML',
+                    'disable_web_page_preview' => true,
+                ];
+
+                if ($this->actionId) {
+                    $keyboard = Keyboard::make()->inline();
+                    $keyboard->row([
+                        Keyboard::inlineButton([
+                            'text' => '✅ Registrar ahora',
+                            'callback_data' => 'reminder:do:'.$this->actionId,
+                        ]),
+                    ]);
+                    $keyboard->row([
+                        Keyboard::inlineButton([
+                            'text' => '⏰ Posponer 1 día',
+                            'callback_data' => 'reminder:snooze:'.$this->actionId,
+                        ]),
+                        Keyboard::inlineButton([
+                            'text' => '❌ Descartar',
+                            'callback_data' => 'reminder:dismiss:'.$this->actionId,
+                        ]),
+                    ]);
+                    $params['reply_markup'] = $keyboard;
+                }
+
+                Telegram::sendMessage($params);
 
                 Log::info('SendDelayedProductNotification - Telegram message sent', [
                     'telegram_user_id' => $telegramUser->telegram_user_id,
@@ -140,6 +183,7 @@ class SendDelayedProductNotification implements ShouldQueue
             $typeTranslation = match (strtolower($this->applicationType)) {
                 'flora' => 'Flora',
                 'plague' => 'Control de Plagas',
+                'soap' => 'Lavado con jabón potásico',
                 'plantula' => 'Etapa de Plántula',
                 default => 'Producto',
             };

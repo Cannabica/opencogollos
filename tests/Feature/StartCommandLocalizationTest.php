@@ -96,7 +96,7 @@ class StartCommandLocalizationTest extends TestCase
         $this->assertStringNotContainsString('discord', $text);
         $this->assertStringNotContainsString('status page', $text);
         // El instructivo genérico se mantiene.
-        $this->assertStringContainsString('/auth MITOKEN', $text);
+        $this->assertStringContainsString('/auth TU_TOKEN', $text);
         $this->assertStringContainsString('/repetirriego', $text);
     }
 
@@ -107,10 +107,10 @@ class StartCommandLocalizationTest extends TestCase
         $text = $this->runStart(TenantStartCommand::class);
 
         $this->assertStringContainsString('tu cuenta en mimarca.ar', $text);
-        $this->assertStringContainsString('dentro de plataforma.mimarca.ar/tenant', $text);
-        $this->assertStringContainsString('status page:', $text);
+        $this->assertStringContainsString('plataforma.mimarca.ar/tenant', $text);
+        $this->assertStringContainsString('Estado del servicio:', $text);
         $this->assertStringContainsString('https://status.mimarca.ar/', $text);
-        $this->assertStringContainsString('server de discord:', $text);
+        $this->assertStringContainsString('Comunidad:', $text);
         $this->assertStringContainsString('https://discord.gg/mimarca', $text);
     }
 

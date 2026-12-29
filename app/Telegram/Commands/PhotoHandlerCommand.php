@@ -3,6 +3,7 @@
 namespace App\Telegram\Commands;
 
 use App\Models\Indoor;
+use App\Services\TelegramObservationService;
 use Log;
 use App\Services\TelegramLogger;
 use Telegram\Bot\Commands\Command;
@@ -39,6 +40,13 @@ class PhotoHandlerCommand extends Command
                 
                 // Siempre procesamos solo la foto de mayor calidad
                 $photo = $photos->last();
+
+                // Una foto nueva arranca una observación nueva: descartar selección/estado previo
+                // (p. ej. si el usuario abandonó el flujo anterior sin tocar Cancelar). En un álbum
+                // sólo se limpia con la primera foto (las siguientes ya están marcadas como procesando).
+                if (!$isAlbum || !cache()->has('telegram_album_processing_' . $mediaGroupId)) {
+                    cache()->forget(TelegramObservationService::CACHE_PREFIX . $telegramUserId);
+                }
                 
                 // Log para debugging
                 TelegramLogger::activity('photo_received', [

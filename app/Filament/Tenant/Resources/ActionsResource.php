@@ -50,6 +50,8 @@ use Filament\Forms\Components\Hidden;
 use Illuminate\Support\Facades\DB;
 use App\Filament\Tenant\Resources\Actions\Components\PlantSelector;
 use App\Filament\Tenant\Resources\Actions\Services\ActionRecordService;
+use App\Services\Weather\WeatherService;
+use App\Support\WeatherText;
 
 
 class ActionsResource extends Resource
@@ -127,6 +129,13 @@ class ActionsResource extends Resource
                             // Selector de plantas modularizado
                             PlantSelector::make(),
 
+                            // Clima del lugar elegido (si tiene código postal): ahora, sol/luz y alertas
+                            Placeholder::make('clima_lugar')
+                                ->label(__('Clima del lugar'))
+                                ->content(fn (Get $get): HtmlString|string => self::climaResumenHtml(self::climaDelFormIndoor($get('indoor_id'))) ?? '')
+                                ->visible(fn (Get $get): bool => self::climaDeIndoor(self::climaDelFormIndoor($get('indoor_id'))) !== null)
+                                ->columnSpanFull(),
+
                             // Campo oculto para mantener el estado
                             Hidden::make('_plants_state'),
                         ])
@@ -185,6 +194,20 @@ class ActionsResource extends Resource
                                 }
                                 return false;
                             }),
+
+                        // Clima + consejo según la acción que se está cargando (riego, aplicación/lavado, trasplante)
+                        Placeholder::make('clima_accion')
+                            ->label(__('Clima y la acción'))
+                            ->content(function (Get $get): HtmlString|string {
+                                $indoor = self::climaDelFormIndoor($get('indoor_id'));
+
+                                return self::climaResumenHtml($indoor, (int) $get('action_type_id')) ?? '';
+                            })
+                            ->visible(function (Get $get): bool {
+                                return in_array((int) $get('action_type_id'), [1, 3, 4], true)
+                                    && self::climaDeIndoor(self::climaDelFormIndoor($get('indoor_id'))) !== null;
+                            })
+                            ->columnSpanFull(),
 
                         Section::make(__('Irrigation'))
                             ->description(__('Irrigation_type_description'))
@@ -250,6 +273,7 @@ class ActionsResource extends Resource
                                         'flora' => 'Producto para etapa de floracion',
                                         'plantula' => 'Producto para etapa de plantula',
                                         'plague' => 'Anti-plaga',
+                                        'soap' => 'Lavado con jabón potásico',
                                         'other' => 'Otro'
                                     ])
                                     ->required(),
@@ -568,6 +592,8 @@ class ActionsResource extends Resource
                                     return "Aplicación de producto para plántula" . ($observation ? " - $observation" : '');
                                 case 'plague':
                                     return "Aplicación antiplagas" . ($observation ? " - $observation" : '');
+                                case 'soap':
+                                    return "Lavado con jabón potásico" . ($observation ? " - $observation" : '');
                                 default:
                                     return "Aplicación de producto ($appType)";
                             }
@@ -667,6 +693,63 @@ class ActionsResource extends Resource
         return [
             //
         ];
+    }
+
+    /** Lugar elegido en el formulario, acotado al tenant del usuario. */
+    private static function climaDelFormIndoor($indoorId): ?Indoor
+    {
+        if (! $indoorId) {
+            return null;
+        }
+
+        $tenantId = auth()->user()?->tenant_id;
+        if (! $tenantId) {
+            return null;
+        }
+
+        return Indoor::where('tenant_id', $tenantId)->find($indoorId);
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function climaDeIndoor(?Indoor $indoor): ?array
+    {
+        if ($indoor === null || empty($indoor->postal_code)) {
+            return null;
+        }
+
+        return app(WeatherService::class)->forPostalCode($indoor->postal_code);
+    }
+
+    /**
+     * Tarjeta chica con el clima del lugar para el formulario de acciones. Con $actionTypeId
+     * agrega el consejo de la acción (riego, aplicación/lavado, trasplante).
+     */
+    private static function climaResumenHtml(?Indoor $indoor, ?int $actionTypeId = null): ?HtmlString
+    {
+        $clima = self::climaDeIndoor($indoor);
+        if ($clima === null || $indoor === null) {
+            return null;
+        }
+
+        $lineas = [];
+        $lugar = trim((string) ($clima['place'] ?? ''));
+        $lineas[] = '📍 CP '.e((string) $indoor->postal_code).($lugar !== '' ? ' · '.e($lugar) : '');
+        $lineas[] = WeatherText::conditionIcon((int) ($clima['current']['code'] ?? 0)).' '.e(WeatherText::nowLine($clima));
+        $lineas[] = '🌅 '.e(WeatherText::sunLine($clima));
+        foreach (WeatherText::alertLines($clima) as $alerta) {
+            $lineas[] = '<strong>'.e($alerta).'</strong>';
+        }
+        if ($actionTypeId !== null) {
+            foreach (WeatherText::actionAdvice($clima, $actionTypeId) as $consejo) {
+                $lineas[] = e($consejo);
+            }
+        }
+
+        $html = '<div style="border:1px solid rgba(35,105,181,0.35);background:rgba(35,105,181,0.08);border-radius:0.5rem;padding:0.75rem 1rem;font-size:0.875rem;line-height:1.55;">'
+            .implode('<br>', $lineas)
+            .'</div>';
+
+        return new HtmlString($html);
     }
 
     public static function getPages(): array

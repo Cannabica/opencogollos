@@ -11,6 +11,7 @@ use Filament\Support\Enums\MaxWidth;
 use App\Models\Indoor;
 use App\Models\Plant;
 use App\Support\IrrigationSignals;
+use App\Services\Weather\WeatherService;
 use App\Filament\Tenant\Widgets\PlantList;
 use App\Filament\Tenant\Widgets\IndoorWidget;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,8 +58,9 @@ class Dashboard extends BaseDashboard
         $tenantId = auth()->user()->tenant_id;
         $ultimoPorPlanta = IrrigationSignals::lastIrrigationByPlant($tenantId);
         $ultimoPorEspacio = IrrigationSignals::lastIrrigationBySpace($tenantId);
+        $clima = app(WeatherService::class);
 
-        return $this->getIndoors()->map(function (Indoor $indoor) use ($ultimoPorPlanta, $ultimoPorEspacio) {
+        return $this->getIndoors()->map(function (Indoor $indoor) use ($ultimoPorPlanta, $ultimoPorEspacio, $clima) {
             $plantas = $this->getPlants($indoor->id);
             $vecesPorDia = $indoor->times_a_day;
 
@@ -79,6 +81,7 @@ class Dashboard extends BaseDashboard
                     fn ($senal) => $senal['estado'] === IrrigationSignals::ATRASADO
                 )->count(),
                 'acciones' => $this->getLastActionsForIndoor($indoor->id),
+                'clima' => ! empty($indoor->postal_code) ? $clima->forPostalCode($indoor->postal_code) : null,
             ];
         })->values()->all();
     }

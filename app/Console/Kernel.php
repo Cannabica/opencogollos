@@ -32,6 +32,15 @@ class Kernel extends ConsoleKernel
             ->everyFiveMinutes()
             ->withoutOverlapping()
             ->onOneServer();
+
+        // Alertas de clima por Telegram para los lugares con código postal (viento fuerte,
+        // lluvia, posible helada). Dos corridas al día con dedupe diario: si a la mañana no
+        // había alertas, la de la tarde todavía puede avisar de algo nuevo.
+        $schedule->command('weather:alerts')
+            ->twiceDaily(8, 17)
+            ->timezone('America/Argentina/Buenos_Aires')
+            ->withoutOverlapping()
+            ->onOneServer();
     }
 
     /**

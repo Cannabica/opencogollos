@@ -48,6 +48,7 @@ class UpcomingNotificationsWidget extends BaseWidget
                             $translatedType = match ($type) {
                                 'flora' => 'Flora',
                                 'plague' => 'Control de Plagas',
+                                'soap' => 'Lavado con jabón potásico',
                                 'plántula', 'plantula' => 'Etapa de Plántula',
                                 default => ucfirst($type),
                             };
@@ -80,6 +81,7 @@ class UpcomingNotificationsWidget extends BaseWidget
                             $applicationName = match ($type) {
                                 'flora' => 'Flora',
                                 'plague' => 'Control de Plagas',
+                                'soap' => 'Lavado con jabón potásico',
                                 'plántula', 'plantula' => 'Etapa de Plántula',
                                 default => 'un producto',
                             };

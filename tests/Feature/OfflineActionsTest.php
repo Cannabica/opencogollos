@@ -315,4 +315,18 @@ class OfflineActionsTest extends TestCase
         // El script de la cola nombra la URL (para cachearla), pero el menú no la enlaza.
         $this->assertDoesNotMatchRegularExpression('/<a\\b[^>]*accion-sin-conexion/', $html);
     }
+
+    public function test_el_menu_en_el_celular_arranca_cerrado_y_se_puede_cerrar(): void
+    {
+        ['user' => $user] = $this->grupo();
+
+        $html = (string) $this->actingAs($user)->get('/tenant')->assertOk()->getContent();
+
+        // En pantallas chicas el store de Alpine arranca cerrado aunque haya quedado abierto
+        // persistido en el celular (si no, el menú tapa todo y en móvil Filament no trae botón).
+        $this->assertStringContainsString('if (window.innerWidth < 1024) { localStorage.setItem("isOpen", "false"); }', $html);
+        // El menú abierto tiene su botón para cerrarlo y el fondo que también lo cierra.
+        $this->assertStringContainsString('Cerrar menú', $html);
+        $this->assertStringContainsString('$store.sidebar.close()', $html);
+    }
 }

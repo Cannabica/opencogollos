@@ -160,9 +160,12 @@
         if (!meta) {
             return;
         }
+        var nombre = meta.getAttribute('content') || '';
         try {
             var ts = parseInt(localStorage.getItem(KL) || '0', 10);
-            if (ts && Date.now() - ts < PAGINA_VENCE) {
+            // Si cambió el caché del service worker (versión nueva de la app), se refresca ya.
+            var antes = localStorage.getItem(KL + '_cache') || '';
+            if (antes === nombre && ts && Date.now() - ts < PAGINA_VENCE) {
                 return;
             }
         } catch (e) {}
@@ -178,7 +181,10 @@
                 });
             });
         }).then(function () {
-            try { localStorage.setItem(KL, String(Date.now())); } catch (e) {}
+            try {
+                localStorage.setItem(KL, String(Date.now()));
+                localStorage.setItem(KL + '_cache', nombre);
+            } catch (e) {}
         }).catch(function () {});
     }
 

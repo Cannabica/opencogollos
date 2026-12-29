@@ -72,7 +72,14 @@ class ServiceWorker
     {
         $semilla = implode('|', self::precache());
 
-        foreach (['pwa/offline.blade.php', 'pwa/offline-action.blade.php', 'pwa/offline-queue.blade.php'] as $vista) {
+        foreach ([
+            'pwa/offline.blade.php',
+            'pwa/offline-action.blade.php',
+            'pwa/offline-queue.blade.php',
+            'pwa/partials/offline-action-form.blade.php',
+            'filament/tenant/pages/accion-sin-conexion.blade.php',
+            'filament/pwa-runtime.blade.php',
+        ] as $vista) {
             $ruta = resource_path('views/' . $vista);
             $semilla .= '|' . (is_file($ruta) ? md5_file($ruta) : '');
         }

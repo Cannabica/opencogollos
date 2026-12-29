@@ -51,7 +51,7 @@ class WeatherCommand extends Command
 
             if ($indoors->isEmpty()) {
                 $this->replyWithMessage([
-                    'text' => "🌤️ <b>Clima</b>\n\nNinguno de tus lugares tiene código postal cargado.\nCargalo en el panel web (Lugares de cultivo → editar) para ver el clima y las alertas de la zona.",
+                    'text' => "<b>Clima</b>\n\nNinguno de tus lugares tiene código postal cargado.\nCargalo en el panel web (Lugares de cultivo → editar) para ver el clima y las alertas de la zona.",
                     'parse_mode' => 'HTML',
                 ]);
 
@@ -59,7 +59,7 @@ class WeatherCommand extends Command
             }
 
             $service = app(WeatherService::class);
-            $text = '🌤️ <b>Clima por lugar</b>';
+            $text = '<b>Clima por lugar</b>';
             $sinDatos = [];
 
             foreach ($indoors as $indoor) {
@@ -71,23 +71,23 @@ class WeatherCommand extends Command
                 }
 
                 $lugar = trim((string) ($clima['place'] ?? ''));
-                $text .= "\n\n🏠 <b>".e($indoor->name).'</b>'
-                    .' · 📍 CP '.e((string) $indoor->postal_code)
+                $text .= "\n\n<b>".e($indoor->name).'</b>'
+                    .' · CP '.e((string) $indoor->postal_code)
                     .($lugar !== '' ? ' · '.e($lugar) : '');
-                $text .= "\n".WeatherText::conditionIcon((int) ($clima['current']['code'] ?? 0)).' '.e(WeatherText::nowLine($clima));
-                $text .= "\n🌅 ".e(WeatherText::sunLine($clima));
+                $text .= "\n".e(WeatherText::nowLine($clima));
+                $text .= "\n".e(WeatherText::sunLine($clima));
 
                 $alertas = WeatherText::alertLines($clima);
                 if ($alertas === []) {
-                    $text .= "\n✅ Sin alertas para los próximos días";
+                    $text .= "\nSin alertas para los próximos días";
                 } else {
                     foreach ($alertas as $alerta) {
-                        $text .= "\n".e($alerta);
+                        $text .= "\n⚠️ ".e($alerta);
                     }
                 }
 
                 foreach (WeatherText::daysLines($clima, 3) as $linea) {
-                    $text .= "\n📅 ".e($linea);
+                    $text .= "\n".e($linea);
                 }
             }
 

@@ -182,21 +182,21 @@ final class IndoorDetailsPresenter
             $clima = app(WeatherService::class)->forPostalCode($indoor->postal_code);
             if ($clima !== null) {
                 $lugar = trim((string) ($clima['place'] ?? ''));
-                $message .= "\n\n🌤️ <b>Clima".($lugar !== '' ? ' en '.e($lugar) : '').'</b>';
-                $message .= "\n".WeatherText::conditionIcon((int) ($clima['current']['code'] ?? 0)).' '.e(WeatherText::nowLine($clima));
-                $message .= "\n🌅 ".e(WeatherText::sunLine($clima));
+                $message .= "\n\n<b>Clima".($lugar !== '' ? ' en '.e($lugar) : '').'</b>';
+                $message .= "\n".e(WeatherText::nowLine($clima));
+                $message .= "\n".e(WeatherText::sunLine($clima));
 
                 $alertas = WeatherText::alertLines($clima);
                 if ($alertas === []) {
-                    $message .= "\n✅ Sin alertas para los próximos días";
+                    $message .= "\nSin alertas para los próximos días";
                 } else {
                     foreach ($alertas as $alerta) {
-                        $message .= "\n".e($alerta);
+                        $message .= "\n⚠️ ".e($alerta);
                     }
                 }
 
                 foreach (WeatherText::daysLines($clima, 3) as $linea) {
-                    $message .= "\n📅 ".e($linea);
+                    $message .= "\n".e($linea);
                 }
             }
         }

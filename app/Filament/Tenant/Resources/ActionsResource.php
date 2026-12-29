@@ -731,21 +731,28 @@ class ActionsResource extends Resource
             return null;
         }
 
-        $lineas = [];
         $lugar = trim((string) ($clima['place'] ?? ''));
-        $lineas[] = '📍 CP '.e((string) $indoor->postal_code).($lugar !== '' ? ' · '.e($lugar) : '');
-        $lineas[] = WeatherText::conditionIcon((int) ($clima['current']['code'] ?? 0)).' '.e(WeatherText::nowLine($clima));
-        $lineas[] = '🌅 '.e(WeatherText::sunLine($clima));
+        $cabecera = ($lugar !== '' ? e($lugar) : 'Código postal')
+            .' <span style="opacity:0.65;font-weight:400;">CP '.e((string) $indoor->postal_code).'</span>';
+
+        $lineas = [];
+        $lineas[] = '<div style="font-weight:600;">'.$cabecera.'</div>';
+        $lineas[] = e(WeatherText::nowLine($clima));
+        $lineas[] = e(WeatherText::sunLine($clima));
         foreach (WeatherText::alertLines($clima) as $alerta) {
-            $lineas[] = '<strong>'.e($alerta).'</strong>';
+            $lineas[] = '<div style="font-weight:600;margin-top:0.15rem;">'.e($alerta).'</div>';
         }
         if ($actionTypeId !== null) {
-            foreach (WeatherText::actionAdvice($clima, $actionTypeId) as $consejo) {
-                $lineas[] = e($consejo);
+            // El panel ya lista las alertas arriba: el consejo va sin repetir el detalle.
+            $consejos = WeatherText::actionAdvice($clima, $actionTypeId, false);
+            if ($consejos !== []) {
+                $lineas[] = '<div style="margin-top:0.25rem;opacity:0.85;">'
+                    .implode('<br>', array_map(fn (string $linea): string => e($linea), $consejos))
+                    .'</div>';
             }
         }
 
-        $html = '<div style="border:1px solid rgba(35,105,181,0.35);background:rgba(35,105,181,0.08);border-radius:0.5rem;padding:0.75rem 1rem;font-size:0.875rem;line-height:1.55;">'
+        $html = '<div style="border:1px solid rgba(107,114,128,0.25);background:rgba(107,114,128,0.06);border-radius:0.5rem;padding:0.6rem 0.85rem;font-size:0.8125rem;line-height:1.5;">'
             .implode('<br>', $lineas)
             .'</div>';
 

@@ -329,7 +329,7 @@ class WeatherService
                     'date' => (string) $day['date'],
                     'day' => $label,
                     'title' => 'Viento fuerte',
-                    'detail' => 'viento máx '.ActionText::number($wind).' km/h (ráfagas '.ActionText::number($gusts).' km/h) el '.$label,
+                    'detail' => 'ráfagas '.ActionText::number($gusts).' km/h · viento máx '.ActionText::number($wind).' km/h · '.$label,
                 ];
             }
 
@@ -342,7 +342,7 @@ class WeatherService
                     'date' => (string) $day['date'],
                     'day' => $label,
                     'title' => 'Lluvia prevista',
-                    'detail' => ActionText::number($rain).' mm (probabilidad '.$prob.'%) el '.$label,
+                    'detail' => ActionText::number($rain).' mm (probabilidad '.$prob.'%) · '.$label,
                 ];
             }
 
@@ -354,7 +354,7 @@ class WeatherService
                     'date' => (string) $day['date'],
                     'day' => $label,
                     'title' => 'Posible helada',
-                    'detail' => 'mínima de '.ActionText::number($min).' °C el '.$label,
+                    'detail' => 'mínima de '.ActionText::number($min).' °C · '.$label,
                 ];
             }
         }

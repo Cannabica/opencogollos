@@ -84,19 +84,19 @@ class WeatherAlertsCommand extends Command
 
             $lugar = trim((string) ($clima['place'] ?? ''));
             $text = "⚠️ <b>Alerta de clima</b>\n\n";
-            $text .= '🏠 <b>'.e($indoor->name).'</b>'
-                .' · 📍 CP '.e((string) $indoor->postal_code)
+            $text .= '<b>'.e($indoor->name).'</b>'
+                .' · CP '.e((string) $indoor->postal_code)
                 .($lugar !== '' ? ' · '.e($lugar) : '')
                 ."\n";
-            $text .= '🌅 '.e(WeatherText::sunLine($clima))."\n";
             foreach ($alertas as $alerta) {
                 $text .= e($alerta)."\n";
             }
-            $text .= "\n".WeatherText::conditionIcon((int) ($clima['current']['code'] ?? 0)).' '.e(WeatherText::nowLine($clima));
+            $text .= "\n".e(WeatherText::sunLine($clima))."\n";
+            $text .= e(WeatherText::nowLine($clima));
 
             $keyboard = Keyboard::make()->inline()->row([
                 Keyboard::inlineButton([
-                    'text' => '🏠 Ver lugar',
+                    'text' => 'Ver lugar',
                     'callback_data' => 'indoor_detail:'.$indoor->id,
                 ]),
             ]);

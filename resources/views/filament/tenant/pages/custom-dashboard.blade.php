@@ -89,6 +89,7 @@
 
         {{-- PWA instalable: la tarjeta se oculta sola si la app ya está instalada o si la cerraron --}}
         @include('filament.tenant.pages.partials.install-card')
+        @include('filament.tenant.pages.partials.push-toggle')
 
         {{-- Primeros pasos: guía corta y descartable (se recuerda si la cerraste) --}}
         <div class="primeros-pasos" x-data="{

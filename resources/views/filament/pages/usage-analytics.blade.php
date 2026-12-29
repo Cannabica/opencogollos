@@ -10,7 +10,8 @@
         <x-filament::section>
             <div class="text-sm text-gray-500 dark:text-gray-400">Páginas vistas (7d)</div>
             <div class="mt-1 text-2xl font-semibold text-gray-950 dark:text-white">{{ $summary['pageviews7d'] }}</div>
-            <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">En paneles tenant y superadmin</div>
+            @php($mobilePct = $summary['pageviews7d'] > 0 ? (int) round(($summary['mobile7d'] / $summary['pageviews7d']) * 100) : 0)
+            <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">En paneles tenant y superadmin · {{ $summary['mobile7d'] }} ({{ $mobilePct }}%) desde el celular</div>
         </x-filament::section>
         <x-filament::section>
             <div class="text-sm text-gray-500 dark:text-gray-400">Usuarios con actividad (7d)</div>

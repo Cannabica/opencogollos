@@ -3084,3 +3084,73 @@ input[type="checkbox"].fi-checkbox-input:checked::after {
         min-height: 44px;
     }
 }
+
+/* ==========================================================================
+   Fase 4 (Mobile/PWA): safe-area en modo app instalada.
+   El manifest-link pone `viewport-fit=cover`, así que en el iPhone con muesca
+   la app corre por debajo de la barra de estado y del gesto inferior. Sólo se
+   aplica con display-mode standalone (navegador normal no cambia nada).
+   ========================================================================== */
+@media (display-mode: standalone) {
+    .fi-topbar,
+    .fi-sidebar-header {
+        padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .fi-sidebar {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .fi-body {
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    .fi-modal-window {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+}
+
+/* Tarjeta de notificaciones (Web Push, Fase 4): mismo molde que la de instalar. */
+.carta--push {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 0.875rem;
+    padding: 0.75rem 1.125rem;
+    margin-bottom: 1rem;
+}
+
+.carta--push .instalar-texto {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.carta--push h3 {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.carta--push p {
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: #4b5563;
+}
+
+.dark .carta--push p {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.carta--push .instalar-acciones {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin-left: auto;
+}
+
+.carta--push .boton-principal {
+    min-height: 44px;
+}

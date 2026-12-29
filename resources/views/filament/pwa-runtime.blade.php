@@ -25,7 +25,7 @@
         var s = document.createElement('style');
         s.id = 'oi-sin-conexion-style';
         s.textContent = '#oi-sin-conexion{position:fixed;top:0;left:0;right:0;z-index:9999;'
-            + 'padding:.5rem 1rem;text-align:center;font-size:.8125rem;line-height:1.4;'
+            + 'padding:calc(.5rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px)) .5rem calc(1rem + env(safe-area-inset-left, 0px));text-align:center;font-size:.8125rem;line-height:1.4;'
             + 'background:#fff3e0;color:#9a3412;border-bottom:1px solid #ff9800;}'
             + '@media (prefers-color-scheme: dark){#oi-sin-conexion{background:#422006;color:#ffd9a8;'
             + 'border-bottom-color:rgba(255,152,0,.45);}}';

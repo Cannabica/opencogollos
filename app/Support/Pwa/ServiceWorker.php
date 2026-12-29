@@ -99,6 +99,45 @@ self.addEventListener('message', (event) => {
     }
 });
 
+// Web Push (Fase 4): muestra la notificación que llega del servidor y, al tocarla,
+// enfoca la pestaña abierta (o abre una nueva) en la URL que trae el payload.
+self.addEventListener('push', (event) => {
+    let datos = {};
+    try {
+        datos = event.data ? event.data.json() : {};
+    } catch (e) {
+        datos = { body: event.data ? event.data.text() : '' };
+    }
+
+    const titulo = datos.title || 'Notificación';
+    event.waitUntil(self.registration.showNotification(titulo, {
+        body: datos.body || '',
+        icon: datos.icon || '/android-icon-192x192.png',
+        badge: '/android-icon-192x192.png',
+        tag: datos.tag || undefined,
+        data: { url: datos.url || '/tenant' },
+    }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const destino = (event.notification.data && event.notification.data.url) || '/tenant';
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientes) => {
+            for (const cliente of clientes) {
+                if (cliente.url.indexOf(self.location.origin) === 0 && 'focus' in cliente) {
+                    if (typeof cliente.navigate === 'function') {
+                        cliente.navigate(destino).catch(() => {});
+                    }
+                    return cliente.focus();
+                }
+            }
+            return self.clients.openWindow(destino);
+        })
+    );
+});
+
 self.addEventListener('fetch', (event) => {
     const req = event.request;
 

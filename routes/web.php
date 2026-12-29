@@ -4,6 +4,7 @@ use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\OfflineController;
 use App\Http\Controllers\PostponeProductReminderController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ServiceWorkerController;
 use App\Http\Controllers\StorageController;
 use Illuminate\Support\Facades\Route;
@@ -61,6 +62,13 @@ Route::get('/storage/{path}', [StorageController::class, 'show'])
 Route::middleware(['auth', 'signed'])->group(function () {
     Route::get('/recordatorios/posponer/{type}/{count}/{action}', PostponeProductReminderController::class)
         ->name('actions.postpone-notification');
+});
+
+// Web Push (Fase 4): el navegador manda su PushSubscription al activar las notificaciones
+// y la borra al desactivarlas. Requiere sesión: la suscripción es del usuario logueado.
+Route::middleware('auth')->group(function () {
+    Route::post('/push/subscribe', [PushSubscriptionController::class, 'store'])->name('push.subscribe');
+    Route::delete('/push/unsubscribe', [PushSubscriptionController::class, 'destroy'])->name('push.unsubscribe');
 });
 
 // Cambio de email con DOBLE OPT-IN (2026-09-27): el email es la credencial de login, así que el

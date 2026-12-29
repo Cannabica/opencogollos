@@ -46,6 +46,9 @@ class CreateActions extends CreateRecord
     {
         // Execute the action trigger
         $this->executeActionTrigger($this->record);
+
+        // Avisa al borrador offline (localStorage) que la acción se guardó bien.
+        $this->dispatch('oi-borrador-guardado');
     }
 
     protected function executeActionTrigger($action)

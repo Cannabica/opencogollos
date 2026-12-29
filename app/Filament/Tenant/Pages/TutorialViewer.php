@@ -2,6 +2,7 @@
 
 namespace App\Filament\Tenant\Pages;
 
+use App\Support\Pwa\TutorialCover;
 use Filament\Pages\Page;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
@@ -42,20 +43,35 @@ class TutorialViewer extends Page
 
         $this->content = Str::markdown($this->interpolatePlatform($markdown));
 
-        // Check for specific tutorial image, prioritizing cover version
-        $coverPath = "images/tutorials/{$slug}-cover.png";
-        $imagePath = "images/tutorials/{$slug}.png";
+        // Check for specific tutorial image, prioritizing cover version.
+        // Primero webp (es lo que sirve el repo: pesa ~50 veces menos que el png); el png queda
+        // como fallback para no romper una imagen que todavía no se convirtió.
+        $candidates = [
+            "images/tutorials/{$slug}-cover.webp",
+            "images/tutorials/{$slug}-cover.png",
+            "images/tutorials/{$slug}.webp",
+            "images/tutorials/{$slug}.png",
+        ];
 
-        if (File::exists(public_path($coverPath))) {
-            $this->image = asset($coverPath);
-        } elseif (File::exists(public_path($imagePath))) {
-            $this->image = asset($imagePath);
-        } else {
-            $this->image = asset('images/tutorials/placeholder.png');
+        $this->image = null;
+        foreach ($candidates as $candidate) {
+            if (File::exists(public_path($candidate))) {
+                $this->image = asset($candidate);
+                break;
+            }
+        }
+
+        // Sin imagen propia: portada procedural (ilustración B), determinística por slug.
+        // Reemplaza al placeholder viejo (491 KB que duplicaban una captura).
+        if ($this->image === null) {
+            $this->svg = TutorialCover::svg($slug);
         }
     }
 
     public $image;
+
+    /** SVG de la portada procedural (null si el tutorial tiene imagen propia). */
+    public $svg;
 
     /**
      * Parametrización de los tutoriales (épica open-core, WS4 · T4.6).

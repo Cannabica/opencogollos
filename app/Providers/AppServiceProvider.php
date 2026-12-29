@@ -77,5 +77,42 @@ class AppServiceProvider extends ServiceProvider
             fn () => view('filament.manifest-link'),
         );
 
+        // PWA (Fase 2): registro del service worker + barra de «sin conexión».
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::HEAD_END,
+            fn () => view('filament.pwa-runtime'),
+        );
+
+        // PWA (Fase 3): borrador offline de la acción. Se muestra sólo en la pantalla de
+        // crear acción: en la carga inicial por la ruta y, cuando Livewire re-renderiza la
+        // página tras un commit, porque el POST va a livewire.update y la ruta ya no es la
+        // de Filament (si se filtrara por ruta, el morph de Livewire sacaría el aviso).
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::PAGE_START,
+            function () {
+                $route = request()->route()?->getName() ?? '';
+
+                if ($route === 'filament.tenant.resources.actions.create') {
+                    return view('filament.tenant.pages.partials.borrador-accion');
+                }
+
+                // Ojo: la ruta de Livewire se llama 'default.livewire.update' (el prefijo
+                // sale de la config; ends_with cubre cualquier prefijo).
+                if (str_ends_with($route, 'livewire.update')) {
+                    foreach ((array) request()->input('components', []) as $componente) {
+                        // En el POST de Livewire el snapshot viaja como string JSON.
+                        $snapshot = $componente['snapshot'] ?? null;
+                        $snapshot = is_string($snapshot) ? json_decode($snapshot, true) : $snapshot;
+                        $nombre = $snapshot['memo']['name'] ?? '';
+                        if (is_string($nombre) && str_contains($nombre, 'create-actions')) {
+                            return view('filament.tenant.pages.partials.borrador-accion');
+                        }
+                    }
+                }
+
+                return '';
+            },
+        );
+
     }
 }

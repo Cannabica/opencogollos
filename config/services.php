@@ -33,6 +33,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Web Push (VAPID) — Fase 4 de la entrega Mobile/PWA
+    |--------------------------------------------------------------------------
+    |
+    | Sin claves el botón «Activar notificaciones» no se muestra y no se manda nada.
+    | La pública la usa el navegador para suscribirse; la privada la usará el envío
+    | (minishlink/web-push). Ver ESTADO.md → «Envío de push».
+    |
+    */
+    'webpush' => [
+        'public_key' => env('WEBPUSH_VAPID_PUBLIC_KEY'),
+        'private_key' => env('WEBPUSH_VAPID_PRIVATE_KEY'),
+        'subject' => env('WEBPUSH_VAPID_SUBJECT'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Clima por código postal (Open-Meteo + OpenStreetMap/Nominatim)
     |--------------------------------------------------------------------------
     |

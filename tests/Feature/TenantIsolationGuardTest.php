@@ -41,6 +41,7 @@ class TenantIsolationGuardTest extends TestCase
         'ActionType' => 'propio + globales (allowGlobal)',
         'CropPlan' => 'propio + globales (allowGlobal)',
         'Plant' => 'byIndoor: plants NO tiene tenant_id, el tenant sale del indoor',
+        'PushSubscription' => 'tenant_id propio (Web Push: se consulta por usuario y por grupo al enviar)',
     ];
 
     /** Modelos con columna `tenant_id` que NO llevan scope a propósito: el motivo es la decisión. */

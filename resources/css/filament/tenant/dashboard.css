@@ -2798,3 +2798,378 @@ input[type="checkbox"].fi-checkbox-input:checked::after {
         gap: 0.5rem;
     }
 }
+
+/* ==========================================================================
+   Card «Instalá la app» (PWA instalable)
+   Tarjeta sobria: icono + texto + acciones; el botón principal es el mismo
+   azul de marca y «Ahora no» es texto (descartar no tiene que pesar más
+   que instalar). En móvil los controles pasan a su propia línea y respetan
+   el área de toque (44 px).
+   ========================================================================== */
+.carta--instalar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 0.875rem;
+    padding: 0.75rem 1.125rem;
+    margin-bottom: 1rem;
+}
+
+.carta--instalar .instalar-icono {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 0.75rem;
+    background-color: rgba(35, 105, 181, 0.08);
+}
+
+.carta--instalar .instalar-texto {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.carta--instalar h3 {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.carta--instalar p {
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: #4b5563;
+}
+
+.dark .carta--instalar p {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.carta--instalar .instalar-acciones {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin-left: auto;
+}
+
+.carta--instalar .instalar-link {
+    padding: 0.5rem 0.375rem;
+    font-size: 0.8125rem;
+    color: #1A4F88;
+    text-decoration: underline;
+}
+
+.dark .carta--instalar .instalar-link {
+    color: #8EBAEE;
+}
+
+.carta--instalar .instalar-cerrar {
+    min-height: 44px;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+    color: #4b5563;
+    border-radius: 0.5rem;
+}
+
+.carta--instalar .instalar-cerrar:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+.dark .carta--instalar .instalar-cerrar {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.dark .carta--instalar .instalar-cerrar:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+@media (max-width: 767px) {
+    .carta--instalar .instalar-acciones {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .carta--instalar .instalar-acciones .boton-principal {
+        min-height: 44px;
+    }
+}
+
+/* Link «Cómo instalar la app» al pie de Primeros pasos */
+
+.paso .paso-ilustracion {
+    flex: 0 0 auto;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    display: block;
+}
+
+.paso .paso-ilustracion svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* ==========================================================================
+   Fase 3 (Mobile/PWA): tablas de Acciones y Notificaciones como tarjetas
+   apiladas en celular.
+
+   Filament scrollea la tabla adentro de `.fi-ta-content` (739 px en 358), así que
+   las acciones quedan fuera de pantalla sin pista visual. Cada celda de esas dos
+   tablas lleva su `data-label` (extraCellAttributes) y acá, debajo de 768 px, la
+   fila se vuelve una tarjeta con el rótulo a la izquierda y el valor a la derecha.
+   El selector `:has(td[data-label])` limita el cambio a las tablas marcadas: el
+   resto del panel (Lugares, Plantas, Planes ya son tarjetas por contentGrid) no
+   se toca.
+   ========================================================================== */
+@media (max-width: 767px) {
+    .fi-ta-table:has(td[data-label]) {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+        table-layout: auto;
+    }
+
+    /* La cabecera de la tabla no se muestra: el rótulo de cada celda hace de título */
+    .fi-ta-table:has(td[data-label]) thead {
+        display: none;
+    }
+
+    .fi-ta-table:has(td[data-label]) tbody {
+        display: block;
+        width: 100%;
+    }
+
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row {
+        display: block;
+        width: 100%;
+        margin-bottom: 0.75rem;
+        padding: 0.5rem 0.875rem;
+        border: 1px solid rgba(95, 158, 160, 0.4);
+        border-radius: 0.875rem;
+        background-color: #ffffff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .dark .fi-ta-table:has(td[data-label]) tr.fi-ta-row {
+        background-color: rgba(24, 24, 27, 0.75);
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        width: 100% !important;
+        max-width: 100%;
+        padding: 0.3rem 0 !important;
+        border-bottom: 1px dashed rgba(0, 0, 0, 0.07);
+        white-space: normal;
+    }
+
+    .dark .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell {
+        border-bottom-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell:last-child {
+        border-bottom: 0;
+    }
+
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell[data-label]::before {
+        content: attr(data-label);
+        flex: 0 0 38%;
+        padding-top: 0.15rem;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: #6b7280;
+    }
+
+    .dark .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell[data-label]::before {
+        color: #9ca3af;
+    }
+
+    /* El valor de la celda ocupa lo que sobra y nunca desborda la tarjeta */
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell[data-label] > * {
+        min-width: 0;
+        max-width: 100%;
+        text-align: right;
+    }
+
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell .fi-ta-text,
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell .fi-ta-text-item,
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell .fi-ta-text-description {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        text-align: right;
+    }
+
+    /* Los badges no se truncan («★ …»): se leen enteros */
+    .fi-ta-table:has(td[data-label]) .fi-badge {
+        max-width: 100%;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+    }
+
+    /* La selección múltiple no va en modo tarjeta (va después de la regla flex
+       de las celdas: con la misma especificidad gana la última) */
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell.fi-ta-selection-cell {
+        display: none;
+    }
+
+    /* En Notificaciones el título es el eje de la tarjeta: el rótulo arriba y el
+       texto abajo, a lo ancho y alineado a la izquierda (no en columna derecha) */
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell.notif-titulo {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell.notif-titulo::before {
+        display: block;
+        margin-bottom: 0.25rem;
+    }
+
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell.notif-titulo .fi-ta-text,
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell.notif-titulo .fi-ta-text-item,
+    .fi-ta-table:has(td[data-label]) tr.fi-ta-row > td.fi-ta-cell.notif-titulo .fi-ta-text-description {
+        text-align: left;
+    }
+
+    /* Acciones de fila (Editar, marcar leída, etc.): a la derecha y con área de toque */
+    .fi-ta-table:has(td[data-label]) td.fi-ta-actions-cell {
+        justify-content: flex-end;
+        gap: 0.5rem;
+        padding-top: 0.5rem !important;
+    }
+
+    .fi-ta-table:has(td[data-label]) td.fi-ta-actions-cell .fi-ta-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.5rem;
+    }
+
+    /* Área de toque mínima en el panel móvil (≥ 44 px en los controles principales) */
+    .fi-ta-actions .fi-icon-btn,
+    .fi-ta-actions .fi-link {
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .fi-btn,
+    .boton-principal {
+        min-height: 44px;
+    }
+
+    /* Botones de ícono de Filament (filtrar, alternar columnas, quitar filtros): 44 px de toque */
+    .fi-icon-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    /* El botón para ocultar «Primeros pasos» */
+    .primeros-pasos-cabeza button {
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .fi-topbar .fi-icon-btn,
+    .fi-topbar button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .fi-link {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .fi-sidebar .fi-sidebar-item-btn,
+    .fi-sidebar .fi-sidebar-item-button {
+        min-height: 44px;
+    }
+}
+
+/* ==========================================================================
+   Fase 4 (Mobile/PWA): safe-area en modo app instalada.
+   El manifest-link pone `viewport-fit=cover`, así que en el iPhone con muesca
+   la app corre por debajo de la barra de estado y del gesto inferior. Sólo se
+   aplica con display-mode standalone (navegador normal no cambia nada).
+   ========================================================================== */
+@media (display-mode: standalone) {
+    .fi-topbar,
+    .fi-sidebar-header {
+        padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .fi-sidebar {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .fi-body {
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    .fi-modal-window {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+}
+
+/* Tarjeta de notificaciones (Web Push, Fase 4): mismo molde que la de instalar. */
+.carta--push {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 0.875rem;
+    padding: 0.75rem 1.125rem;
+    margin-bottom: 1rem;
+}
+
+.carta--push .instalar-texto {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.carta--push h3 {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.carta--push p {
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: #4b5563;
+}
+
+.dark .carta--push p {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.carta--push .instalar-acciones {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin-left: auto;
+}
+
+.carta--push .boton-principal {
+    min-height: 44px;
+}

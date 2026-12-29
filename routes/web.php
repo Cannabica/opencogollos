@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\ManifestController;
+use App\Http\Controllers\OfflineController;
 use App\Http\Controllers\PostponeProductReminderController;
+use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\ServiceWorkerController;
 use App\Http\Controllers\StorageController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +40,13 @@ Route::get('/dashboard', function () {
 // es el nombre del producto; la instalación muestra el suyo vía APP_NAME).
 Route::get('/manifest.json', ManifestController::class)->name('manifest');
 
+// Service worker de la PWA (Fase 2). En la raíz y con sin middleware de sesión: el
+// navegador lo pide en cada revisión y tiene que poder cachear la pantalla offline.
+Route::get('/sw.js', ServiceWorkerController::class)->name('service-worker')->withoutMiddleware(['web']);
+
+// Pantalla offline: la sirve el service worker cuando no hay red.
+Route::get('/offline', OfflineController::class)->name('offline');
+
 // Protected storage files - auth + tenant ownership check
 Route::get('/storage/{path}', [StorageController::class, 'show'])
     ->where('path', '.*')
@@ -47,11 +57,19 @@ Route::get('/storage/{path}', [StorageController::class, 'show'])
 // Ver las tarjetas T10.x del board para el reemplazo in-house.
 
 // T2.8 (2026-09-19): acción "Posponer" del recordatorio de aplicación de producto.
-// `signed` = la firma es la autorización (no se puede forjar el link); `auth` = tiene que
-// haber un usuario logueado y la firma incluye su id. Ver PostponeProductReminderController.
-Route::middleware(['auth', 'signed'])->group(function () {
+// La firma es la autorización (no se puede forjar el link) y hace falta sesión; la firma
+// la valida el controlador porque acepta las dos formas: relativa (links nuevos, sirven
+// en cualquier host) y absoluta (notificaciones viejas). Ver PostponeProductReminderController.
+Route::middleware(['auth'])->group(function () {
     Route::get('/recordatorios/posponer/{type}/{count}/{action}', PostponeProductReminderController::class)
         ->name('actions.postpone-notification');
+});
+
+// Web Push (Fase 4): el navegador manda su PushSubscription al activar las notificaciones
+// y la borra al desactivarlas. Requiere sesión: la suscripción es del usuario logueado.
+Route::middleware('auth')->group(function () {
+    Route::post('/push/subscribe', [PushSubscriptionController::class, 'store'])->name('push.subscribe');
+    Route::delete('/push/unsubscribe', [PushSubscriptionController::class, 'destroy'])->name('push.unsubscribe');
 });
 
 // Cambio de email con DOBLE OPT-IN (2026-09-27): el email es la credencial de login, así que el

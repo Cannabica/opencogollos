@@ -147,7 +147,9 @@ class SeedResource extends Resource
                     ->searchable()
                     ->label(__('Name'))
                     ->url(fn ($record) => static::getUrl('view', ['record' => $record]))
-                    ->openUrlInNewTab(false),
+                    ->openUrlInNewTab(false)
+                    // En celular la tabla se ve como tarjetas: cada celda lleva su rótulo
+                    ->extraCellAttributes(['data-label' => __('Name')]),
 
                 BadgeColumn::make('seed_type')
                     ->wrap()
@@ -155,6 +157,7 @@ class SeedResource extends Resource
                     ->columnSpan(1)
                     ->alignment('center') // Alineación horizontal
                     ->verticalAlignment('center') // Alineación vertical                        
+                    ->extraCellAttributes(['data-label' => __('Seed Type')])
                     ->colors(colors: [
                         'secondary' => static fn($record): bool => $record->seed_type === 'Fotoperiodica feminizada',
                         'tertiary' => static fn($record): bool => $record->seed_type === 'Fotoperiodica regular',
@@ -165,24 +168,29 @@ class SeedResource extends Resource
                     ->searchable()
                     ->label(__('Flowering Time'))
                     ->suffix(' ' . __('weeks'))
-                    ->label(__('Flowering Time')),
+                    ->label(__('Flowering Time'))
+                    ->extraCellAttributes(['data-label' => __('Flowering Time')]),
 
                 TextColumn::make('ratio_thc')
                     ->searchable()
                     ->suffix('%')
-                    ->label(__('Ratio THC')),
+                    ->label(__('Ratio THC'))
+                    ->extraCellAttributes(['data-label' => __('Ratio THC')]),
                 TextColumn::make('ratio_cbd')
                     ->searchable()
                     ->suffix('%')
-                    ->label(__('Ratio CBD')),
+                    ->label(__('Ratio CBD'))
+                    ->extraCellAttributes(['data-label' => __('Ratio CBD')]),
 
                 IconColumn::make('aprobado_inase')
                     ->boolean()
-                    ->label('INASE'),
+                    ->label('INASE')
+                    ->extraCellAttributes(['data-label' => 'INASE']),
 
                 TextColumn::make('tenant_id')
                     ->label('Origen')
                     ->formatStateUsing(fn ($record) => $record->isGlobal() ? __('Global') : __('Local'))
+                    ->extraCellAttributes(['data-label' => 'Origen'])
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('seed_type')

@@ -96,7 +96,7 @@ class TenantPanelProvider extends PanelProvider
                 \App\Filament\Tenant\Pages\PasswordChange::class,
             ])
             ->databaseNotifications()
-            ->databaseNotificationsPolling('10s')
+            ->databaseNotificationsPolling('30s')
             ->colors([
                 'primary' => [
                     50 => '239, 245, 252', // #EFF5FC

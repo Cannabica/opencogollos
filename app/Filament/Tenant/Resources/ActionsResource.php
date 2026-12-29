@@ -413,6 +413,13 @@ class ActionsResource extends Resource
                                     ->appendFiles()
                                     ->panelLayout('grid')
                                     ->imagePreviewHeight('300')
+                                    // Compresión en el celular antes de subir (FilePond): la foto
+                                    // grande de la cámara baja a 1600 px de ancho sin agrandar
+                                    // las chicas. El servidor sigue recibiendo JPG/PNG/GIF/WEBP.
+                                    ->imageResizeTargetWidth('1600')
+                                    ->imageResizeMode('contain')
+                                    ->imageResizeUpscale(false)
+                                    ->helperText(__('Las fotos se achican en tu celular antes de subirse. Si la cámara guarda en HEIC (iPhone), el navegador la convierte a JPG al elegirla.'))
                                     // OJO: NO usar regla 'array' acá. Con UN archivo existente en edición,
                                     // Filament deshidrata el FileUpload como string (no array) y la regla
                                     // 'array' rompe el guardado con validation.array. El resto del código
@@ -494,14 +501,17 @@ class ActionsResource extends Resource
                     ->description(__('Registrado el'))
                     ->sortable()
                     ->searchable()
-                    ->size('sm'),
+                    ->size('sm')
+                    // En celular la tabla se ve como tarjetas: cada celda lleva su rótulo
+                    ->extraCellAttributes(['data-label' => __('Fecha')]),
 
                 TextColumn::make('indoor.name')
                     ->label(__('Indoor'))
                     ->searchable()
                     ->wrap()
                     ->sortable()
-                    ->size('sm'),
+                    ->size('sm')
+                    ->extraCellAttributes(['data-label' => __('Lugar')]),
 
                 TextColumn::make('plants_count')
                     ->label(__('Plantas'))
@@ -512,7 +522,8 @@ class ActionsResource extends Resource
                         return $count . ' ' . ($count === 1 ? __('Planta') : __('Plantas'));
                     })
                     ->sortable()
-                    ->size('sm'),
+                    ->size('sm')
+                    ->extraCellAttributes(['data-label' => __('Plantas')]),
 
                 TextColumn::make('detalle_accion')
                     ->label(__('Detalle'))
@@ -602,14 +613,16 @@ class ActionsResource extends Resource
                     })
                     ->wrap()
                     ->searchable()
-                    ->size('sm'),
+                    ->size('sm')
+                    ->extraCellAttributes(['data-label' => __('Detalle')]),
 
                 ViewColumn::make('fotos')
                     ->label(__('Fotos'))
                     ->view('filament.tables.columns.action-photos')
                     ->placeholder('')
                     ->toggleable()
-                    ->alignStart(),
+                    ->alignStart()
+                    ->extraCellAttributes(['data-label' => __('Fotos'), 'class' => 'oi-fotos-celda']),
 
                 BadgeColumn::make('action_type')
                     ->label(__('Tipo'))
@@ -633,7 +646,8 @@ class ActionsResource extends Resource
                         'danger' => fn($record) => $record->action_type->name === 'Registrar Muerte de la planta',
                         'gray' => fn($record) => $record->action_type->name === 'Registrar Cambio de Estado',
                     ])
-                    ->size('sm'),
+                    ->size('sm')
+                    ->extraCellAttributes(['data-label' => __('Tipo')]),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([

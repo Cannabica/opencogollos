@@ -49,7 +49,8 @@ class NotificationResource extends Resource
                     ->trueColor('gray')
                     ->falseColor('primary')
                     ->getStateUsing(fn($record) => $record->read_at !== null)
-                    ->extraAttributes(['class' => 'w-10']),
+                    ->extraAttributes(['class' => 'w-10'])
+                    ->extraCellAttributes(['data-label' => __('Estado'), 'class' => 'oi-estado-celda']),
 
                 TextColumn::make('data.title')
                     ->label('Notificación')
@@ -61,7 +62,7 @@ class NotificationResource extends Resource
                     ->wrap()
                     ->html()
                     // En celular la columna necesita ancho mínimo legible (ver dashboard.css .notif-titulo)
-                    ->extraCellAttributes(['class' => 'notif-titulo'])
+                    ->extraCellAttributes(['class' => 'notif-titulo', 'data-label' => __('Notificación')])
                     ->getStateUsing(fn($record) => $record->data['title'] ?? ''),
 
                 TextColumn::make('created_at')
@@ -70,7 +71,8 @@ class NotificationResource extends Resource
                     ->dateTimeTooltip()
                     ->color('gray')
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->extraCellAttributes(['data-label' => __('Enviada')]),
             ])
             ->filters([
                 TernaryFilter::make('read_at')

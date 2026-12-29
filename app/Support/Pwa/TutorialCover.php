@@ -13,6 +13,9 @@ namespace App\Support\Pwa;
  * - Distinta por tutorial: slugs distintos mueven hojas, sol y colores (test).
  * - Liviana: ~1,5 KB inlineada, sin assets externos, `aria-hidden` (es decorativa:
  *   el título de la página ya dice de qué se trata).
+ * - `icon($slug)` es la versión cuadrada y simplificada (una hoja grande, trazos
+ *   gruesos) para la miniatura de 36 px de la tarjeta de «Primeros pasos»: la escena
+ *   ancha, recortada al centro, se veía como líneas finitas.
  */
 class TutorialCover
 {
@@ -77,6 +80,53 @@ class TutorialCover
   <path d="{$ground}" fill="none" stroke-width="6" stroke-linecap="round" class="tc-ground" />
   <g fill="none" stroke-width="4" stroke-linecap="round">{$bases}</g>
   {$hojas}
+</svg>
+SVG;
+    }
+
+    /**
+     * Versión cuadrada y simplificada para la miniatura de 36 px de la tarjeta de
+     * «Primeros pasos»: una hoja grande, el sol y la línea de tierra, con trazos
+     * proporcionalmente más gruesos que en la portada ancha para que se lea a ese tamaño.
+     * Lo que varía con el slug es el color de la hoja, el lado, la inclinación, el sol y
+     * la curvatura de la tierra (misma familia visual que la portada, otro encuadre).
+     */
+    public static function icon(string $slug): string
+    {
+        $seed = crc32('icono|' . $slug);
+        $rand = static function (int $min, int $max) use (&$seed): int {
+            $seed = ($seed * 1103515245 + 12345) & 0x7FFFFFFF;
+
+            return $min + (($seed >> 7) % ($max - $min + 1));
+        };
+
+        $color = self::PALETTE[$rand(0, 3)];
+        $lado = $rand(0, 1) === 0 ? -1 : 1;
+        $x = 32 + $lado * $rand(3, 8);
+        $rot = $lado * $rand(6, 20);
+        $escala = $rand(62, 74) / 100;
+        $sunX = $lado === 1 ? $rand(10, 18) : $rand(46, 54);
+        $sunY = $rand(10, 18);
+        $tierra = $rand(44, 48);
+
+        return <<<SVG
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" focusable="false">
+  <style>
+    .tc-bg { fill: #F2F7FC; }
+    .tc-sun { fill: #BBD5F4; }
+    .tc-ground { stroke: #C2EBD7; }
+    @media (prefers-color-scheme: dark) {
+      .tc-bg { fill: #111827; }
+      .tc-sun { fill: #1E3A5F; }
+      .tc-ground { stroke: #2C5B46; }
+    }
+  </style>
+  <rect x="0" y="0" width="64" height="64" rx="12" class="tc-bg" />
+  <circle cx="{$sunX}" cy="{$sunY}" r="7" class="tc-sun" />
+  <path d="M4 {$tierra} Q32 {$tierra} 60 {$tierra}" fill="none" stroke-width="3" stroke-linecap="round" class="tc-ground" />
+  <g transform="translate({$x} {$tierra}) rotate({$rot}) scale({$escala})">
+    <path d="M0 0 C-13 -11 -14 -32 0 -46 C14 -32 13 -11 0 0 Z" fill="{$color}" />
+  </g>
 </svg>
 SVG;
     }

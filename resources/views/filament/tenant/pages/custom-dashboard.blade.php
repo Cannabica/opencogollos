@@ -148,12 +148,17 @@
                             <p>Riegos, podas y aplicaciones.</p>
                         </div>
                     </a>
+                    {{-- PWA: cómo dejarla instalada en el celular. Es una tarjeta más de la
+                         tira: la miniatura es la ilustración procedural (SVG inline, sin
+                         archivo), la misma familia que la portada del tutorial. --}}
+                    <a href="/tenant/tutorials/instalar-app" class="paso">
+                        <span class="paso-ilustracion">{!! \App\Support\Pwa\TutorialCover::icon('instalar-app') !!}</span>
+                        <div>
+                            <h4>{{ __('How to install the app') }}</h4>
+                            <p>Un ícono en la pantalla del celular.</p>
+                        </div>
+                    </a>
                 </div>
-
-                {{-- PWA: cómo dejarla instalada en el celular --}}
-                <p class="primeros-pasos-pie">
-                    <a href="/tenant/tutorials/instalar-app">{{ __('How to install the app') }}</a>
-                </p>
             </div>
 
             <button type="button" class="primeros-pasos-abrir" x-show="!abierto" x-cloak @click="abrir()">

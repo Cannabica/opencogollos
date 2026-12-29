@@ -35,4 +35,28 @@ class TutorialCoverTest extends TestCase
         $this->assertStringNotContainsString('<image', $svg);
         $this->assertStringNotContainsString('href=', $svg);
     }
+
+    public function test_la_miniatura_cuadrada_es_chica_y_decorativa(): void
+    {
+        $icono = TutorialCover::icon('instalar-app');
+
+        $this->assertStringStartsWith('<svg', $icono);
+        $this->assertStringContainsString('viewBox="0 0 64 64"', $icono);
+        $this->assertStringContainsString('aria-hidden="true"', $icono);
+        $this->assertStringContainsString('prefers-color-scheme: dark', $icono);
+        $this->assertLessThan(4 * 1024, strlen($icono));
+        $this->assertStringNotContainsString('<script', $icono);
+        $this->assertStringNotContainsString('<image', $icono);
+        $this->assertStringNotContainsString('href=', $icono);
+    }
+
+    public function test_la_miniatura_es_determinista_y_distinta_por_tutorial(): void
+    {
+        $this->assertSame(TutorialCover::icon('instalar-app'), TutorialCover::icon('instalar-app'));
+
+        $slugs = ['telegram-bot', 'instalar-app', 'primeros-pasos', 'cosecha', 'plagas'];
+        $iconos = array_map([TutorialCover::class, 'icon'], $slugs);
+
+        $this->assertCount(count($slugs), array_unique($iconos), 'Dos tutoriales distintos no pueden tener la misma miniatura');
+    }
 }

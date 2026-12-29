@@ -2896,18 +2896,20 @@ input[type="checkbox"].fi-checkbox-input:checked::after {
 }
 
 /* Link «Cómo instalar la app» al pie de Primeros pasos */
-.primeros-pasos-pie {
-    padding: 0.375rem 1.125rem 0;
-    font-size: 0.8125rem;
+
+.paso .paso-ilustracion {
+    flex: 0 0 auto;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    display: block;
 }
 
-.primeros-pasos-pie a {
-    color: #1A4F88;
-    text-decoration: underline;
-}
-
-.dark .primeros-pasos-pie a {
-    color: #8EBAEE;
+.paso .paso-ilustracion svg {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 /* ==========================================================================

@@ -120,4 +120,15 @@ class PwaOfflineTest extends TestCase
         $this->assertStringNotContainsString('placeholder.png', $source);
         $this->assertFileDoesNotExist(public_path('images/tutorials/placeholder.png'));
     }
+
+    public function test_el_dashboard_pone_el_tutorial_de_instalar_como_tarjeta_con_su_ilustracion(): void
+    {
+        $blade = File::get(resource_path('views/filament/tenant/pages/custom-dashboard.blade.php'));
+        $css = File::get(resource_path('css/filament/tenant/dashboard.css'));
+
+        $this->assertStringContainsString("TutorialCover::icon('instalar-app')", $blade);
+        $this->assertStringContainsString('class="paso-ilustracion"', $blade);
+        $this->assertStringNotContainsString('primeros-pasos-pie', $blade);
+        $this->assertStringContainsString('.paso .paso-ilustracion', $css);
+    }
 }

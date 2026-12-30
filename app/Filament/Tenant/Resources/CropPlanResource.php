@@ -659,6 +659,7 @@ class CropPlanResource extends Resource
                             $failedPlans = [];
 
                             foreach ($records as $record) {
+                                /** @var \App\Models\CropPlan $record */
                                 try {
                                     $record->delete();
                                 } catch (\PDOException $e) {

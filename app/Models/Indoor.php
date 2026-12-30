@@ -57,21 +57,25 @@ class Indoor extends Model
         'lamps' => 'array',
     ];
 
+    /** @return BelongsTo<Tenant, $this> */
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
     }
 
+    /** @return HasMany<Plant, $this> */
     public function plants(): HasMany
     {
         return $this->hasMany(Plant::class, 'indoor_id');
     }
 
+    /** @return HasMany<Action, $this> */
     public function actions(): HasMany
     {
         return $this->hasMany(Action::class, 'indoor_id');
     }
 
+    /** @return BelongsTo<CropPlan, $this> */
     public function cropPlan(): BelongsTo
     {
         return $this->belongsTo(CropPlan::class);

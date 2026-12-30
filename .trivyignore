@@ -1,15 +1,3 @@
-# Excepción documentada: GHSA-5vg9-5847-vvmq (CVE-2026-48019) — Laravel CRLF
-# injection en la rule de email. NO tiene fix en Laravel 10: el parche existe
-# solo en >=12.60.0 / >=13.10.0. Requiere migración de framework (ver kanban
-# mejoras-superadmin). Quitar esta línea al completar la migración.
-GHSA-5vg9-5847-vvmq
-
-# Excepciones documentadas (2026-12-28): Laravel 10 no recibió parche para estos
-# dos avisos HIGH; el fix sólo está en >=12.74.0 / >=13.38.0+. Requieren la misma
-# migración de framework que el aviso anterior. Quitar al migrar.
-# - CVE-2026-142610 (validación numérica con exponentes extremos)
-CVE-2026-142610
-GHSA-c25c-x5r7-2v5m
-# - CVE-2026-142612 (DoS con cuerpo JSON manipulado)
-CVE-2026-142612
-GHSA-8h64-cpq2-9h2g
+# Excepciones de trivy (CRITICAL/HIGH con fix).
+# Vacío: las tres excepciones que había eran avisos de Laravel 10 sin parche en esa rama
+# (fix en 12.60+ / 12.74+); con el framework en 12.78 el escaneo pasa sin excepciones.

@@ -106,7 +106,8 @@ class IrrigationSignals
             ];
         }
 
-        $dias = (int) $ultimoRiego->diffInDays(Carbon::now()->startOfDay());
+        // Carbon 3 devuelve float y con signo: absolute: true reproduce el valor de Carbon 2.
+        $dias = (int) $ultimoRiego->diffInDays(Carbon::now()->startOfDay(), absolute: true);
 
         $etiqueta = match (true) {
             $dias === 0 => 'Regado hoy',

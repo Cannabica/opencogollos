@@ -62,6 +62,13 @@ class PasskeysTest extends TestCase
             ->assertOk()
             ->assertSee('Agregar passkey')
             ->assertSee('Todavía no tenés ninguna passkey registrada');
+
+        // La página de alta también carga el JS de WebAuthn (startRegistration).
+        $response = $this->actingAs($user)->get(SuperadminSecurity::getUrl(panel: 'superadmin'));
+        $this->assertMatchesRegularExpression(
+            '/build\/assets\/passkeys-[^"]+\.js/',
+            (string) $response->getContent(),
+        );
     }
 
     public function test_superadmin_con_passkey_sin_verificar_solo_puede_ir_a_verificar_identidad(): void
@@ -216,8 +223,17 @@ class PasskeysTest extends TestCase
 
     public function test_el_login_ofrece_entrar_con_passkey_en_los_dos_paneles(): void
     {
-        $this->get('/superadmin/login')->assertOk()->assertSee('Entrar con passkey');
-        $this->get('/tenant/login')->assertOk()->assertSee('Entrar con passkey');
+        foreach (['/superadmin/login', '/tenant/login'] as $url) {
+            $response = $this->get($url);
+
+            $response->assertOk()->assertSee('Entrar con passkey');
+
+            // El entry de Vite presente: sin startAuthentication en el navegador el botón no hace nada.
+            $this->assertMatchesRegularExpression(
+                '/build\/assets\/passkeys-[^"]+\.js/',
+                (string) $response->getContent(),
+            );
+        }
     }
 
     public function test_comando_passkeys_list_muestra_las_passkeys_del_usuario(): void

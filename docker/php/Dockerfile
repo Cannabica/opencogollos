@@ -1,6 +1,13 @@
-FROM php:8.3-fpm-alpine AS builder
+# Imagen base pineada por DIGEST (no por tag): el mismo digest que construye CI es el que corre en
+# prod, y un cambio de base image entra como PR revisable (Dependabot `docker`, ver .github/dependabot.yml).
+FROM php:8.5-fpm-alpine@sha256:5773ad51c021843cfb14c27c52b65ac090eb246ff49e46431379dee1b4cefe9c AS builder
 
 ARG COMPOSER_AUTH=''
+
+# Composer instalado de forma verificable: versión fijada + sha256 (mismo criterio que gitleaks en
+# ci.yml). Para actualizar: https://getcomposer.org/download/<version>/composer.phar.sha256sum
+ARG COMPOSER_VERSION=2.11.4
+ARG COMPOSER_SHA256=564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de
 
 RUN apk update && apk add --no-cache \
     libzip-dev \
@@ -27,7 +34,11 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg && \
     docker-php-ext-install -j$(nproc) \
     pdo pdo_pgsql pgsql mbstring xml gd zip bcmath intl
 
-RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+RUN curl -sSfL -o /tmp/composer.phar "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.phar" \
+    && echo "${COMPOSER_SHA256}  /tmp/composer.phar" | sha256sum -c - \
+    && install -m 0755 /tmp/composer.phar /usr/local/bin/composer \
+    && rm -f /tmp/composer.phar \
+    && composer --version
 
 WORKDIR /var/www/html
 
@@ -43,7 +54,7 @@ RUN if [ -n "$COMPOSER_AUTH" ]; then export COMPOSER_AUTH="$COMPOSER_AUTH"; fi; 
     node -e "const m=require('./public/build/manifest.json'); for (const k of ['resources/css/filament/tenant/theme.css','resources/css/filament/tenant/dashboard.css','resources/js/app.js']) { if (!m[k]) { console.error('FALTA en el manifest de Vite: '+k); process.exit(1); } } console.log('manifest OK: entradas Vite verificadas')" && \
     rm -rf node_modules
 
-FROM php:8.3-fpm-alpine
+FROM php:8.5-fpm-alpine@sha256:5773ad51c021843cfb14c27c52b65ac090eb246ff49e46431379dee1b4cefe9c
 
 RUN apk add --no-cache \
     libzip-dev \

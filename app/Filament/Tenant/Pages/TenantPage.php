@@ -65,7 +65,7 @@ class TenantPage extends Page
     public function generateToken()
     {
         $this->validate([
-            'tokenReference' => 'nullable|string|max:255'
+            'tokenReference' => ['nullable', 'string', 'max:255']
         ]);
         
         $this->newToken = app(TenantTokenService::class)->generateToken(
@@ -165,8 +165,8 @@ class TenantPage extends Page
         }
 
         $this->validate([
-            'tenantName' => 'required|string|max:255',
-            'tenantEmail' => 'required|email|unique:tenants,email,' . $this->tenant->id,
+            'tenantName' => ['required', 'string', 'max:255'],
+            'tenantEmail' => ['required', 'email', 'unique:tenants,email,' . $this->tenant->id],
         ]);
 
         $emailNuevo = $this->tenantEmail;
@@ -253,9 +253,9 @@ class TenantPage extends Page
         }
 
         $this->validate([
-            'userName' => 'required|string|max:255',
-            'userEmail' => 'required|email|unique:users,email',
-            'inviteMode' => 'required|in:password,self',
+            'userName' => ['required', 'string', 'max:255'],
+            'userEmail' => ['required', 'email', 'unique:users,email'],
+            'inviteMode' => ['required', 'in:password,self'],
         ]);
 
         $esInvitacion = $this->inviteMode === 'self';
@@ -350,8 +350,8 @@ class TenantPage extends Page
         }
 
         $this->validate([
-            'userName' => 'required|string|max:255',
-            'userEmail' => 'required|email|unique:users,email,' . $this->editingUser->id
+            'userName' => ['required', 'string', 'max:255'],
+            'userEmail' => ['required', 'email', 'unique:users,email,' . $this->editingUser->id],
         ]);
 
         if ($this->editingUser->canBeManagedBy(Auth::user())) {

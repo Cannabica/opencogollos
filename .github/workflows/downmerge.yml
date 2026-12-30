@@ -24,10 +24,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write   # fallback: si la org no deja crear PRs desde Actions, se deja un issue
+# Permisos por job: el token del workflow nace de sólo lectura (principio de mínimo privilegio,
+# check Token-Permissions de Scorecard) y el job pide lo que usa.
+permissions: read-all
 
 # Un solo downmerge a la vez: si llegan dos pushes a main seguidos, el segundo espera.
 concurrency:
@@ -38,8 +37,12 @@ jobs:
   downmerge:
     name: downmerge
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write   # fallback: si la org no deja crear PRs desde Actions, se deja un issue
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 

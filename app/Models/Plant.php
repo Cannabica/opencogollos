@@ -24,16 +24,19 @@ class Plant extends Model
         'soil_enrichment' => 'json',
     ];
 
+    /** @return BelongsTo<Seed, $this> */
     public function seedType(): BelongsTo
     {
         return $this->belongsTo(Seed::class, 'seed_id');
     }
 
+    /** @return BelongsTo<Seed, $this> */
     public function seed(): BelongsTo
     {
         return $this->belongsTo(Seed::class);
     }
 
+    /** @return BelongsTo<Indoor, $this> */
     public function indoor(): BelongsTo
     {
         return $this->belongsTo(Indoor::class);
@@ -44,6 +47,7 @@ class Plant extends Model
     //     return $this->belongsTo(PlantState::class, 'plant_state_id');
     // }
 
+    /** @return BelongsToMany<Action, $this> */
     public function actions(): BelongsToMany
     {
         return $this->belongsToMany(Action::class, 'action_plant')

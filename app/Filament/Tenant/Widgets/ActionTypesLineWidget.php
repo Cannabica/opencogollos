@@ -77,8 +77,8 @@ class ActionTypesLineWidget extends ChartWidget
                 $datasets[] = [
                     'label' => $type->name,
                     'data' => $typeData->values()->all(),
-                    'borderColor' => $colors[$type->id] ?? '#'.substr(md5($type->id), 0, 6),
-                    'backgroundColor' => $colors[$type->id] ?? '#'.substr(md5($type->id), 0, 6),
+                    'borderColor' => $colors[$type->id] ?? '#'.substr(md5((string) $type->id), 0, 6),
+                    'backgroundColor' => $colors[$type->id] ?? '#'.substr(md5((string) $type->id), 0, 6),
                     'fill' => false,
                     'tension' => 0.1,
                     'borderWidth' => 2,

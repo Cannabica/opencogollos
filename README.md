@@ -1,9 +1,14 @@
 # OpenCogollos
 
+[![CI](https://img.shields.io/github/actions/workflow/status/Cannabica/opencogollos/ci.yml?branch=develop&style=for-the-badge&label=gate)](https://github.com/Cannabica/opencogollos/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/Cannabica/opencogollos?label=openssf%20scorecard&style=for-the-badge)](https://securityscorecards.dev/viewer/?uri=github.com/Cannabica/opencogollos)
+[![Release](https://img.shields.io/github/v/tag/Cannabica/opencogollos?style=for-the-badge&label=release)](https://github.com/Cannabica/opencogollos/tags)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue?style=for-the-badge)](LICENSE)
+
 **Registro, trazabilidad y compliance de cultivos** (indoor y exterior): plantas, acciones de
 cuidado, tareas, planes de cultivo y un bot de Telegram para cargar todo desde el celular.
 
-Laravel 10 + Filament 3, PHP 8.3, PostgreSQL. Multi-tenant (panel de superadministración +
+Laravel 12 + Filament 3, PHP 8.5, PostgreSQL. Multi-tenant (panel de superadministración +
 panel de cultivador). Sin marca propia: es **marca blanca**, cada instalación le pone la suya
 (ver [`docs/BRANDING.md`](docs/BRANDING.md)).
 
@@ -129,7 +134,7 @@ ese camino **sí** exige las dependencias en el host.
 
 ## Quickstart (nativo, sin Docker)
 
-Necesitás **PHP 8.3** (con `pdo_pgsql`, `intl`, `gd`, `zip`, `bcmath`, `xml`, `mbstring`),
+Necesitás **PHP 8.5** (con `pdo_pgsql`, `intl`, `gd`, `zip`, `bcmath`, `xml`, `mbstring`),
 **Composer 2**, **Node 20+** y una **PostgreSQL** accesible.
 
 ```bash

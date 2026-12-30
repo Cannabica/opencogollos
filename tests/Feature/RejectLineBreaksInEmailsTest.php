@@ -49,13 +49,14 @@ class RejectLineBreaksInEmailsTest extends TestCase
     public function test_permite_una_lista_legitima_de_correos(): void
     {
         $this->pasar(['team_emails' => "juan@cultivo.com\nmaria@cultivo.com\r\n\nclub@semilladorada.org"]);
-        $this->assertTrue(true);
+        // El helper ya valida: si hubiera rechazado, tiraría HttpException.
+        $this->addToAssertionCount(1);
     }
 
     public function test_permite_un_email_normal(): void
     {
         $this->pasar(['email' => 'juan@cultivo.com', 'name' => 'Juan', 'notes' => "linea 1\nlinea 2"]);
-        $this->assertTrue(true);
+        $this->addToAssertionCount(1);
     }
 
     public function test_la_mitigacion_sigue_registrada_en_el_grupo_web(): void

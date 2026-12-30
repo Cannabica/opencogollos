@@ -1,0 +1,62 @@
+# CodeQL — análisis estático (SAST) de lo que CodeQL soporta: JavaScript/TypeScript, Python y los
+# propios workflows de GitHub Actions. PHP no está soportado por CodeQL: el análisis estático de la
+# app PHP es PHPStan (job `phpstan` de `ci.yml`), que no publica SARIF.
+#
+# POR QUÉ: los hallazgos quedan en Security → Code scanning (alertas, no un log) y el check SAST de
+# Scorecard deja de estar en 0. Corre en cada PR a develop/main (pre-submit, que es lo que Scorecard
+# premia), en push a develop/main y semanal.
+#
+# Sin secrets: GITHUB_TOKEN de lectura + `security-events: write` para subir el SARIF.
+# Actions pineadas por SHA.
+
+name: CodeQL
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  schedule:
+    - cron: '0 4 * * 2' # martes 04:00 UTC
+  workflow_dispatch:
+
+permissions: read-all
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: javascript-typescript
+            build-mode: none
+          - language: python
+            build-mode: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Analizar
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

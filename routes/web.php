@@ -79,4 +79,11 @@ Route::middleware('auth')->group(function () {
 Route::get('/email/confirmar/{token}', [EmailChangeController::class, 'show'])
     ->name('tenant.email.confirm');
 
+// Passkeys (WebAuthn, spatie/laravel-passkeys): opciones de autenticación/registro y la
+// aserción que loguea (POST passkeys/authenticate). Endpoints públicos de login → throttle
+// por IP (son de la misma familia que el login de Filament).
+Route::middleware('throttle:20,1')->group(function () {
+    Route::passkeys();
+});
+
 require __DIR__ . '/auth.php';

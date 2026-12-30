@@ -202,10 +202,18 @@ class TenantPanelProvider extends PanelProvider
                 \Filament\View\PanelsRenderHook::HEAD_END,
                 fn (): string => '<script data-navigate-once>if (window.innerWidth < 1024) { localStorage.setItem("isOpen", "false"); }</script>',
             )
-            // En el celular el menú abierto se cierra tocando afuera (el fondo).
+            // En el celular el menú abierto se cierra tocando afuera.
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_START,
                 fn (): string => '<div x-data x-show="$store.sidebar.isOpen" x-on:click="$store.sidebar.close()" style="position:fixed;inset:0;z-index:20;background:rgba(2,6,23,.4)" class="lg:hidden"></div>',
+            )
+            // Botón "Entrar con passkey" en el login (WebAuthn, opcional en el panel tenant:
+            // acá las passkeys son un método de entrada alternativo; obligatorias sólo en superadmin).
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+                fn (): \Illuminate\Contracts\View\View => view('filament.components.passkey-login-button', [
+                    'redirect' => url($panel->getPath()),
+                ]),
             );
     }
 }

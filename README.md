@@ -8,7 +8,7 @@
 **Registro, trazabilidad y compliance de cultivos** (indoor y exterior): plantas, acciones de
 cuidado, tareas, planes de cultivo y un bot de Telegram para cargar todo desde el celular.
 
-Laravel 10 + Filament 3, PHP 8.3, PostgreSQL. Multi-tenant (panel de superadministración +
+Laravel 12 + Filament 3, PHP 8.3, PostgreSQL. Multi-tenant (panel de superadministración +
 panel de cultivador). Sin marca propia: es **marca blanca**, cada instalación le pone la suya
 (ver [`docs/BRANDING.md`](docs/BRANDING.md)).
 

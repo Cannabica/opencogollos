@@ -6,6 +6,8 @@ use App\Notifications\TenantActivationNotification;
 use App\Notifications\TenantDeactivationNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Log;
 
@@ -26,7 +28,8 @@ class Tenant extends Model
         'owner_user_id'
     ];
 
-    public function users()
+    /** @return HasMany<User, $this> */
+    public function users(): HasMany
     {
         return $this->hasMany(User::class);
     }
@@ -35,22 +38,26 @@ class Tenant extends Model
      * Quién administra el grupo. La relación se apunta a `owner_user_id` (la columna `owner_id` que
      * figuraba acá se había eliminado en la migración 2025_04_26 y quedó como referencia muerta).
      */
-    public function owner()
+    /** @return BelongsTo<User, $this> */
+    public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_user_id');
     }
 
-    public function indoors()
+    /** @return HasMany<Indoor, $this> */
+    public function indoors(): HasMany
     {
         return $this->hasMany(Indoor::class);
     }
 
-    public function apiTokens()
+    /** @return HasMany<ApiToken, $this> */
+    public function apiTokens(): HasMany
     {
         return $this->hasMany(ApiToken::class);
     }
 
-    public function actions()
+    /** @return HasMany<Action, $this> */
+    public function actions(): HasMany
     {
         return $this->hasMany(Action::class);
     }

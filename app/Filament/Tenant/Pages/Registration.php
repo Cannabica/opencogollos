@@ -294,7 +294,7 @@ class Registration extends Register
         }
         
         // If we still don't have a valid User model, try to get the authenticated user
-        if (!$user || !is_object($user) || (is_object($user) && !$user->exists)) {
+        if (!$user || !($user instanceof \App\Models\User) || !$user->exists) {
             \Log::warning('User not available from form model, trying authenticated user');
             $user = Auth::user();
             

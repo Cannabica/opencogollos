@@ -43,7 +43,7 @@ class StartCommand extends Command
 
     private function sendLinkedWelcome(TelegramUserTenant $association): void
     {
-        $firstName = trim((string) ($this->getUpdate()->message?->from?->firstName ?? ''));
+        $firstName = trim((string) ($this->getUpdate()->message?->from->firstName ?? ''));
         $greeting = $firstName !== '' ? '👋 ¡Buenas, '.e($firstName).'!' : '👋 ¡Buenas!';
 
         $text = $greeting."\n\n";

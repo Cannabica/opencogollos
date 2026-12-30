@@ -120,6 +120,6 @@ class ChangeStateActionTest extends TestCase
 
         // sin estado no debe romper ni pisar el estado actual
         $trigger->trigger($env['plant'], []);
-        $this->assertSame('Etapa Vegetativa', $env['plant']->fresh()->state);
+        $this->assertSame('Etapa Vegetativa', Plant::query()->findOrFail($env['plant']->id)->state);
     }
 }

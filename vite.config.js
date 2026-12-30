@@ -7,6 +7,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/js/passkeys.js',
                 'resources/css/filament/tenant/theme.css',
                 'resources/css/filament/tenant/dashboard.css',
             ],

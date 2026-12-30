@@ -48,7 +48,7 @@ class UsageTelemetryTest extends TestCase
 
     public function test_logs_superadmin_dashboard_page_view_without_tenant(): void
     {
-        $user = User::factory()->create(); // tenant_id null => superadmin
+        $user = $this->superadminVerificado(); // tenant_id null => superadmin
 
         $this->actingAs($user)->get('/superadmin')->assertOk();
 

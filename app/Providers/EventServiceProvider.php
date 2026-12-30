@@ -27,6 +27,18 @@ class EventServiceProvider extends ServiceProvider
         \Illuminate\Auth\Events\PasswordReset::class => [
             \App\Listeners\LimpiarCambioObligatorioAlDefinirLaContrasena::class,
         ],
+        // Passkeys (WebAuthn): la verificación vive en la sesión de la request y se marca
+        // cuando la ceremonia de passkey ocurre (login o alta); garantiza el segundo factor
+        // obligatorio del panel superadmin (ver App\Http\Middleware\EnsurePasskeyVerified).
+        \Illuminate\Auth\Events\Login::class => [
+            \App\Listeners\ClearPasskeyVerification::class,
+        ],
+        \Spatie\LaravelPasskeys\Events\PasskeyUsedToAuthenticateEvent::class => [
+            \App\Listeners\MarkPasskeyVerified::class,
+        ],
+        \Spatie\LaravelPasskeys\Events\PasskeyRegisteredEvent::class => [
+            \App\Listeners\MarkPasskeyVerifiedOnRegister::class,
+        ],
     ];
 
     /**

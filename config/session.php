@@ -168,7 +168,9 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE',null),
+    // Default explícito en producción: la cookie de sesión sólo viaja por HTTPS
+    // (en local/testing queda en false para poder usar http://).
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------

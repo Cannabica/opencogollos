@@ -1,7 +1,7 @@
 {
   "name": "cannabica/opencogollos",
   "type": "project",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Registro, trazabilidad y compliance de cultivos (indoor y exterior): plantas, acciones de cuidado, tareas y bot de Telegram.",
   "keywords": [
     "laravel",
@@ -22,6 +22,7 @@
     "laravel/tinker": "^2.9",
     "leandrocfe/filament-apex-charts": "^3.1",
     "rupadana/filament-api-service": "^3.4.10",
+    "spatie/laravel-passkeys": "^1.8",
     "symfony/polyfill-intl-icu": "^1.32",
     "tymon/jwt-auth": "^2.2"
   },

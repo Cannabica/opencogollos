@@ -21,5 +21,8 @@
         "@tailwindcss/typography": {
             "postcss-selector-parser": "^6.1.6"
         }
+    },
+    "dependencies": {
+        "@simplewebauthn/browser": "^14.2.0"
     }
 }

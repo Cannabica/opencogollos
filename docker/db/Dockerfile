@@ -1,4 +1,4 @@
-FROM postgres:15
+FROM postgres:15@sha256:5d4ebd8c2a83b1322d09de54bbc5cf9aa452dad0437209204f6410603599b538
 
 ENV POSTGRES_DB=${DB_DATABASE:-opencogollos}
 ENV POSTGRES_USER=${DB_USERNAME:-opencogollos}

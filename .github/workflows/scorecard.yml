@@ -1,0 +1,62 @@
+# Scorecard — postura de cadena de suministro del repo (OpenSSF Scorecard).
+#
+# POR QUÉ: el repo es público y el badge/el informe de Scorecard es la forma estándar de mostrar
+# cómo está la postura de proceso (branch protection, actions pineadas por SHA, SECURITY.md,
+# dependabot, revisión de código, releases firmados…). Además de publicar el número, cada corrida
+# sube el SARIF al panel de code scanning, así que las regresiones de postura se ven como alertas.
+#
+# Cuándo corre: semanal (el check "Maintained" necesita una corrida reciente), en push a la rama
+# por defecto (`develop`) y en cambios del ruleset de branch protection. `publish_results` sólo
+# publica si la corrida es sobre la rama por defecto (condición del job).
+#
+# Sin secrets: `GITHUB_TOKEN` con permisos de lectura + `id-token: write` para publicar en la API
+# pública de OpenSSF. Actions pineadas por SHA.
+
+name: Scorecard
+
+on:
+  branch_protection_rule:
+  schedule:
+    - cron: '30 4 * * 1' # lunes 04:30 UTC
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions: read-all
+
+concurrency:
+  group: scorecard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analysis:
+    name: scorecard
+    runs-on: ubuntu-latest
+    # `publish_results: true` sólo publica si corre sobre la rama por defecto.
+    if: github.event.repository.default_branch == github.ref_name || github.event_name == 'pull_request'
+    permissions:
+      security-events: write # subir el SARIF a code scanning
+      id-token: write        # publicar resultados (badge en api.securityscorecards.dev)
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Análisis Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Subir el SARIF como artefacto
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SARIF file
+          path: results.sarif
+          retention-days: 5
+
+      - name: Subir a code scanning
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        with:
+          sarif_file: results.sarif

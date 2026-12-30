@@ -20,7 +20,7 @@ class UsageDashboardWidgetsTest extends TestCase
 
     public function test_usage_analytics_page_renders_summary_and_funnel(): void
     {
-        $superadmin = User::factory()->create();
+        $superadmin = $this->superadminVerificado();
 
         $tenant = Tenant::factory()->create();
         $tenantUser = User::factory()->create(['tenant_id' => $tenant->id]);
@@ -89,7 +89,7 @@ class UsageDashboardWidgetsTest extends TestCase
     {
         // Reproduce el bug real: con un superadmin autenticado (tenant_id null),
         // el TenantScope de Indoor filtraba a tenant_id NULL y el embudo daba 0.
-        $superadmin = User::factory()->create();
+        $superadmin = $this->superadminVerificado();
         $this->actingAs($superadmin);
 
         $tenant = Tenant::factory()->create();
@@ -110,7 +110,7 @@ class UsageDashboardWidgetsTest extends TestCase
 
     public function test_top_modules_empty_state_without_data(): void
     {
-        $superadmin = User::factory()->create();
+        $superadmin = $this->superadminVerificado();
         Tenant::factory()->count(2)->create();
 
         $this->actingAs($superadmin)
@@ -199,7 +199,7 @@ class UsageDashboardWidgetsTest extends TestCase
 
     public function test_usage_analytics_page_shows_stuck_and_segments_sections(): void
     {
-        $superadmin = User::factory()->create();
+        $superadmin = $this->superadminVerificado();
         $tenant = Tenant::factory()->create(['user_type' => 'individual']);
         $stuckTenant = Tenant::factory()->create(['user_type' => 'cooperativa']);
 

@@ -19,6 +19,7 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Filament\View\PanelsRenderHook;
 use App\Http\Middleware\LogUsageMiddleware;
+use App\Http\Middleware\EnsurePasskeyVerified;
 use App\Filament\Pages\UsageAnalytics;
 
 
@@ -63,7 +64,17 @@ class SuperadminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                // Segundo factor obligatorio con passkey (WebAuthn) para el superadmin:
+                // sin passkey registrada → "Seguridad" a enrolar; con passkey y sesión sin
+                // verificar (login por contraseña) → "Verificar identidad". Ver el middleware.
+                EnsurePasskeyVerified::class,
             ])
+            ->renderHook(
+                PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+                fn (): \Illuminate\Contracts\View\View => view('filament.components.passkey-login-button', [
+                    'redirect' => url($panel->getPath()),
+                ]),
+            )
             ->authGuard('web');
             
     }

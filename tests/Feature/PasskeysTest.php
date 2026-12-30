@@ -208,7 +208,11 @@ class PasskeysTest extends TestCase
 
         $options = json_decode((string) $response->getContent(), true);
 
-        $this->assertSame(parse_url((string) config('app.url'), PHP_URL_HOST), $options['rpId']);
+        // PASSKEYS_RP_ID pisa el host de APP_URL (QA detrás del túnel); sin override, el host de APP_URL.
+        // getenv y no env(): larastan prohibe env() fuera de config/.
+        $expectedRpId = getenv('PASSKEYS_RP_ID') ?: parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        $this->assertSame($expectedRpId, $options['rpId']);
         $this->assertNotEmpty($options['challenge']);
     }
 

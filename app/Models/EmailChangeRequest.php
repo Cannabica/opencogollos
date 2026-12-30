@@ -76,6 +76,7 @@ class EmailChangeRequest extends Model
         return $this->confirmed_at === null && $this->expires_at->isFuture();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

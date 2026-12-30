@@ -42,8 +42,13 @@ class BreezeSurfaceRemovedTest extends TestCase
         ];
 
         foreach ($rutas as [$metodo, $uri]) {
-            $this->actingAs($user)->{$metodo}($uri)
-                ->assertNotFound("La ruta {$metodo} {$uri} volvió a existir: era parte del scaffold de Breeze que se podó.");
+            $respuesta = $this->actingAs($user)->{$metodo}($uri);
+
+            $this->assertSame(
+                404,
+                $respuesta->getStatusCode(),
+                "La ruta {$metodo} {$uri} volvió a existir: era parte del scaffold de Breeze que se podó."
+            );
         }
     }
 

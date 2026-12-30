@@ -1,12 +1,13 @@
 @php
     $plant = $getRecord();
-    $daysOfLife = \Carbon\Carbon::now()->diffInDays($plant->germination_date);
+    // Carbon 3 devuelve float y con signo: absolute: true reproduce el valor de Carbon 2.
+    $daysOfLife = (int) \Carbon\Carbon::now()->diffInDays($plant->germination_date, absolute: true);
     $daysInCurrentState = optional($plant->actions()
         ->where('type', 'change_state')
         ->orderByDesc('created_at')
         ->first()
     )->created_at 
-        ? \Carbon\Carbon::now()->diffInDays($plant->actions()->where('type', 'change_state')->orderByDesc('created_at')->first()->created_at)
+        ? (int) \Carbon\Carbon::now()->diffInDays($plant->actions()->where('type', 'change_state')->orderByDesc('created_at')->first()->created_at, absolute: true)
         : $daysOfLife;
 @endphp
 

@@ -413,6 +413,7 @@ class SeedResource extends Resource
                             $failedSeeds = [];
 
                             foreach ($records as $record) {
+                                /** @var \App\Models\Seed $record */
                                 try {
                                     $record->delete();
                                 } catch (\PDOException $e) {

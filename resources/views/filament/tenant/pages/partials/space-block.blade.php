@@ -145,7 +145,7 @@
                         @if ($plant->germination_date)
                             <span>
                                 <x-icon name="heroicon-o-clock" class="w-3.5 h-3.5" />
-                                {{ now()->diffInDays($plant->germination_date) }} días
+                                {{ (int) now()->diffInDays($plant->germination_date, absolute: true) }} días
                             </span>
                         @endif
                         <span>

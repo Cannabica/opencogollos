@@ -149,6 +149,7 @@ final class PlantState
             return null;
         }
 
-        return (int) $start->diffInDays($today);
+        // Carbon 3 devuelve float y con signo: absolute: true reproduce el valor de Carbon 2.
+        return (int) $start->diffInDays($today, absolute: true);
     }
 }

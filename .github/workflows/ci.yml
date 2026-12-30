@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
-          php-version: '8.3'
+          php-version: '8.5'
           extensions: mbstring, pdo_sqlite, sqlite3, bcmath, intl, zip, gd, curl, dom, fileinfo
           coverage: none
           tools: composer:v2
@@ -88,7 +88,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
-          php-version: '8.3'
+          php-version: '8.5'
           extensions: mbstring, pdo_sqlite, sqlite3, bcmath, intl, zip, gd, curl, dom, fileinfo
           coverage: none
           tools: composer:v2
@@ -124,8 +124,9 @@ jobs:
       #     el job tarda segundos en vez de minutos.
       #   - rompe con CRITICAL/HIGH QUE TENGAN FIX (`ignore-unfixed`), para no bloquear por CVEs de
       #     base image sin parche disponible.
-      #   - la única excepción aceptada está en `.trivyignore` (advisory de Laravel 10 sin fix en la
-      #     rama). Un advisory nuevo → el job falla.
+      #   - las excepciones aceptadas viven en `.trivyignore`; hoy está vacío (las tres que había
+      #     eran avisos de Laravel 10 sin fix en esa rama y se retiraron con el salto a Laravel 12).
+      #     Un advisory nuevo con fix → el job falla.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs

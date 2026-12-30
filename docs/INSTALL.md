@@ -10,7 +10,7 @@ máquina, el quickstart del [README](../README.md) alcanza; acá está el detall
 | Camino | Qué necesitás |
 |---|---|
 | **Docker** (recomendado) | Docker 24+ con el plugin `compose`. **Nada más**: PHP, Composer y Node van dentro de la imagen. |
-| **Nativo** | PHP **8.3** + Composer 2 + Node 20+ + PostgreSQL 13+. |
+| **Nativo** | PHP **8.5** + Composer 2 + Node 20+ + PostgreSQL 13+. |
 
 Extensiones de PHP para el camino nativo: `pdo_pgsql`, `pgsql`, `mbstring`, `xml`, `gd`, `zip`,
 `bcmath`, `intl`.

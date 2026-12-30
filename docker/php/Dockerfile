@@ -1,6 +1,6 @@
 # Imagen base pineada por DIGEST (no por tag): el mismo digest que construye CI es el que corre en
 # prod, y un cambio de base image entra como PR revisable (Dependabot `docker`, ver .github/dependabot.yml).
-FROM php:8.3-fpm-alpine@sha256:2034c02a428d1d63db405617ee61a5c2d8562fbecd4b05782c6324c87f2d2939 AS builder
+FROM php:8.5-fpm-alpine@sha256:5773ad51c021843cfb14c27c52b65ac090eb246ff49e46431379dee1b4cefe9c AS builder
 
 ARG COMPOSER_AUTH=''
 
@@ -54,7 +54,7 @@ RUN if [ -n "$COMPOSER_AUTH" ]; then export COMPOSER_AUTH="$COMPOSER_AUTH"; fi; 
     node -e "const m=require('./public/build/manifest.json'); for (const k of ['resources/css/filament/tenant/theme.css','resources/css/filament/tenant/dashboard.css','resources/js/app.js']) { if (!m[k]) { console.error('FALTA en el manifest de Vite: '+k); process.exit(1); } } console.log('manifest OK: entradas Vite verificadas')" && \
     rm -rf node_modules
 
-FROM php:8.3-fpm-alpine@sha256:2034c02a428d1d63db405617ee61a5c2d8562fbecd4b05782c6324c87f2d2939
+FROM php:8.5-fpm-alpine@sha256:5773ad51c021843cfb14c27c52b65ac090eb246ff49e46431379dee1b4cefe9c
 
 RUN apk add --no-cache \
     libzip-dev \

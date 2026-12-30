@@ -124,8 +124,9 @@ jobs:
       #     el job tarda segundos en vez de minutos.
       #   - rompe con CRITICAL/HIGH QUE TENGAN FIX (`ignore-unfixed`), para no bloquear por CVEs de
       #     base image sin parche disponible.
-      #   - la única excepción aceptada está en `.trivyignore` (advisory de Laravel 10 sin fix en la
-      #     rama). Un advisory nuevo → el job falla.
+      #   - las excepciones aceptadas viven en `.trivyignore`; hoy está vacío (las tres que había
+      #     eran avisos de Laravel 10 sin fix en esa rama y se retiraron con el salto a Laravel 12).
+      #     Un advisory nuevo con fix → el job falla.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs

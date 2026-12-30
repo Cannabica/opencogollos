@@ -124,7 +124,7 @@ class EmailChangeConfirmationTest extends TestCase
         // Volver a abrir el link no puede re-aplicar nada (ni cambiar el email a otra cosa).
         $this->get(route('tenant.email.confirm', ['token' => $token]));
 
-        $this->assertSame('nuevo@ejemplo.test', $user->fresh()->email);
+        $this->assertSame('nuevo@ejemplo.test', User::query()->findOrFail($user->id)->email);
         $this->assertSame(1, SecurityEvent::where('event', SecurityEvent::EMAIL_CHANGED)->count());
     }
 

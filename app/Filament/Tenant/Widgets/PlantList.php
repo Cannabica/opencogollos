@@ -61,7 +61,7 @@ class PlantList extends BaseWidget
                                 'daysInState' => now()->diffInDays($record->actions()
                                     ->where('action_type_id', 7)
                                     ->orderByDesc('action_date')
-                                    ->first()?->action_date ?? $record->germination_date),
+                                    ->first()->action_date ?? $record->germination_date),
                                 'totalDays' => now()->diffInDays($record->germination_date),
                                 'actionsCount' => $record->actions()->count(),
                                 'pruningsCount' => $record->actions()->where('action_type_id', 2)->count(),

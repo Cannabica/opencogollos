@@ -28,7 +28,7 @@ class TelegramPhotoService
             $storagePath = 'actions/' . $uniqueFileName;
             
             // Download file content
-            $fileContent = file_get_contents('https://api.telegram.org/file/bot' . env('TELEGRAM_BOT_TOKEN') . '/' . $filePath);
+            $fileContent = file_get_contents('https://api.telegram.org/file/bot' . config('telegram.bots.default.token') . '/' . $filePath);
             
             if (!$fileContent) {
                 Log::error('Failed to download file content from Telegram', ['file_path' => $filePath]);

@@ -19,7 +19,13 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    // Lista separada por comas en CORS_ALLOWED_ORIGINS; por defecto sólo el
+    // origen de la app (APP_URL). El webhook de Telegram es server-to-server
+    // y no usa CORS.
+    'allowed_origins' => array_filter(array_map(
+        'trim',
+        explode(',', (string) env('CORS_ALLOWED_ORIGINS', env('APP_URL', 'https://plataforma.cannabica.ar')))
+    )),
 
     'allowed_origins_patterns' => [],
 

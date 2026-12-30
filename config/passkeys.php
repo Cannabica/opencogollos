@@ -31,11 +31,12 @@ return [
     /*
      * Datos del "relying party" de WebAuthn. El id sale del host de APP_URL
      * (plataforma.cannabica.ar): una passkey creada para ese dominio no sirve
-     * en otro (ni al revés), y en local es localhost.
+     * en otro (ni al revés), y en local es localhost. PASSKEYS_RP_ID lo pisa
+     * cuando la URL pública no coincide con APP_URL (p. ej. QA detrás de un túnel).
      */
     'relying_party' => [
         'name' => config('platform.brand_name') ?: config('app.name'),
-        'id' => parse_url(config('app.url'), PHP_URL_HOST),
+        'id' => env('PASSKEYS_RP_ID') ?: parse_url((string) config('app.url'), PHP_URL_HOST),
         'icon' => null,
     ],
 

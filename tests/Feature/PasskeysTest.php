@@ -212,6 +212,19 @@ class PasskeysTest extends TestCase
         $this->assertNotEmpty($options['challenge']);
     }
 
+    public function test_el_rp_id_sale_de_la_config_de_passkeys(): void
+    {
+        config(['passkeys.relying_party.id' => 'qa.example.com']);
+
+        $response = $this->get('/passkeys/authentication-options');
+
+        $response->assertOk();
+
+        $options = json_decode((string) $response->getContent(), true);
+
+        $this->assertSame('qa.example.com', $options['rpId']);
+    }
+
     public function test_una_aserción_sin_opciones_en_sesion_no_loguea_a_nadie(): void
     {
         $this->post('/passkeys/authenticate', [

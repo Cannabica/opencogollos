@@ -29,13 +29,13 @@ final class WeatherText
         $current = is_array($weather['current'] ?? null) ? $weather['current'] : [];
 
         $parts = [];
-        if (isset($current['temperature']) && $current['temperature'] !== null) {
+        if (isset($current['temperature'])) {
             $parts[] = ActionText::number($current['temperature']).' °C';
         }
         if (! empty($current['condition'])) {
             $parts[] = (string) $current['condition'];
         }
-        if (isset($current['wind']) && $current['wind'] !== null) {
+        if (isset($current['wind'])) {
             $wind = 'viento '.$current['wind'].' km/h';
             if (! empty($current['gusts'])) {
                 $wind .= ' (ráfagas '.$current['gusts'].' km/h)';

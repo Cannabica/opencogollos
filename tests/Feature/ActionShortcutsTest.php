@@ -28,7 +28,9 @@ class ActionShortcutsTest extends TestCase
 
         $this->assertStringNotContainsString('Reportar un bug', $html);
         $this->assertStringNotContainsString('Sumate a discord', $html);
-        $this->assertStringNotContainsString('http', $html);
+        // No se busca la cadena 'http': el snapshot de Livewire trae `origin` con el host de la
+        // app (p. ej. http://localhost) y haría fallar el chequeo sin que haya ningún enlace.
+        $this->assertStringNotContainsString('href', $html);
         $this->assertStringNotContainsStringIgnoringCase($this->otherInstallationBrand(), $html);
     }
 

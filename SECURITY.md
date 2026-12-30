@@ -9,7 +9,9 @@ la vía por la que se arreglan antes de que alguien las use en contra de una ins
 el problema a cualquiera que sepa buscar; el issue es el peor lugar para un vector.
 
 Usá el **reporte privado de vulnerabilidades de GitHub**: pestaña **Security** → *Report a
-vulnerability*. Es un canal privado entre quien reporta y el mantenedor, y es el que se usa acá.
+vulnerability*, o directo en
+<https://github.com/Cannabica/opencogollos/security/advisories/new>. Es un canal privado entre
+quien reporta y el mantenedor, y es el que se usa acá.
 
 Si preferís otro canal, abrí un issue **sin detalles técnicos** (por ejemplo: *«tengo un hallazgo de
 seguridad, ¿cómo te contacto?»*) y se coordina por ahí.

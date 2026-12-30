@@ -26,6 +26,7 @@ class ActionType extends Model
         static::addGlobalScope(new TenantScope(allowGlobal: true));
     }
 
+    /** @return BelongsTo<Tenant, $this> */
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);

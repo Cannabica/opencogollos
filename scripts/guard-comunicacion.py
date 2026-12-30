@@ -80,13 +80,22 @@ EMAIL_EJEMPLO = re.compile(r"@(example\.(com|org|net)|test|localhost|invalid)$|^
 # El alias noreply de GitHub NO es un buzón: es exactamente el reemplazo que este guard recomienda.
 # Tratarlo como dato personal hacía que el propio arreglo recomendado disparara el aviso.
 EMAIL_ALIAS = re.compile(r"@users\.noreply\.github\.com$", re.IGNORECASE)
+# Emails de BOTS y roles de GitHub: no son datos de una persona. Dependabot firma cada commit de
+# actualización de dependencias con `Signed-off-by: dependabot[bot] <support@github.com>`; sin esta
+# excepción el guard bloqueaba TODOS sus PRs (job `fugas` en rojo) y las actualizaciones de
+# seguridad no se podían mergear con el CI verde.
+EMAIL_BOT = re.compile(
+    r"^(support@github\.com|noreply@github\.com|actions@github\.com|[\w.+-]*\[bot\]@users\.noreply\.github\.com)$",
+    re.IGNORECASE,
+)
 
 # Cualquier email de una persona es dato personal: en un repo público no va. (Más amplio que
 # guard-fugas.py, que en ARCHIVOS sólo bloquea los proveedores personales para no romper con
 # la metadata de autor de los paquetes vendorizados — acá no hay metadata de terceros.)
 def es_email_de_persona(texto: str) -> bool:
     for m in EMAIL.finditer(texto):
-        if not (EMAIL_EJEMPLO.search(m.group(0)) or EMAIL_ALIAS.search(m.group(0))):
+        if not (EMAIL_EJEMPLO.search(m.group(0)) or EMAIL_ALIAS.search(m.group(0))
+                or EMAIL_BOT.search(m.group(0))):
             return True
     return False
 

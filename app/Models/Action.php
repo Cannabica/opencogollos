@@ -29,11 +29,13 @@ class Action extends Model
         'action_date' => 'datetime',
     ];
 
+    /** @return BelongsTo<Indoor, $this> */
     public function indoor(): BelongsTo
     {
         return $this->belongsTo(Indoor::class);
     }
 
+    /** @return BelongsToMany<Plant, $this> */
     public function plants(): BelongsToMany
     {
         return $this->belongsToMany(Plant::class, 'action_plant')
@@ -46,6 +48,7 @@ class Action extends Model
         return $this->plants()->count();
     }
 
+    /** @return BelongsTo<ActionType, $this> */
     public function action_type(): BelongsTo
     {
         return $this->belongsTo(ActionType::class);

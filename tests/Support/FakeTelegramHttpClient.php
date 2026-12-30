@@ -61,7 +61,7 @@ final class FakeTelegramHttpClient implements HttpClientInterface
         array $headers = [],
         array $options = [],
         bool $isAsyncRequest = false
-    ): ResponseInterface|PromiseInterface|null {
+    ): ResponseInterface|PromiseInterface {
         $endpoint = $this->endpointFromUrl($url);
         $params = $this->paramsFromOptions($options);
 

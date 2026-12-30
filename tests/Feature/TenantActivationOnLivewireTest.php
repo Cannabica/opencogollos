@@ -48,19 +48,43 @@ class TenantActivationOnLivewireTest extends TestCase
     private function payloadDeLivewire(string $html): array
     {
         preg_match('/name="csrf-token"\s+content="([^"]+)"/', $html, $token);
-        preg_match('/wire:snapshot="([^"]+)"/', $html, $snapshot);
 
         return [
             'csrf' => $token[1] ?? '',
             'body' => [
                 '_token' => $token[1] ?? '',
                 'components' => [[
-                    'snapshot' => html_entity_decode($snapshot[1] ?? ''),
+                    'snapshot' => $this->snapshotResumible($html),
                     'updates' => [],
                     'calls' => [],
                 ]],
             ],
         ];
+    }
+
+    /**
+     * Primer `wire:snapshot` de la página que se puede hidratar.
+     *
+     * El primero suele ser el placeholder de un componente diferido (`lazy`, p. ej. las
+     * notificaciones de Filament: `memo.lazyLoaded = false`), que por diseño no hidrata sin
+     * pedir la carga diferida — Livewire lo rechaza como payload corrupto.
+     */
+    private function snapshotResumible(string $html): string
+    {
+        preg_match_all('/wire:snapshot="([^"]+)"/', $html, $snapshots);
+
+        foreach ($snapshots[1] as $crudo) {
+            $snapshot = html_entity_decode($crudo);
+            $datos = json_decode($snapshot, true);
+
+            if (($datos['memo']['lazyLoaded'] ?? null) === false) {
+                continue;
+            }
+
+            return $snapshot;
+        }
+
+        return '';
     }
 
     private function postLivewire(string $html)

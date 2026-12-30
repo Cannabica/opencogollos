@@ -21,9 +21,9 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: write   # crear el tag
-  packages: write   # publicar en GHCR
+# Permisos por job: el token del workflow nace de sólo lectura (principio de mínimo privilegio,
+# check Token-Permissions de Scorecard) y cada job pide lo que usa.
+permissions: read-all
 
 concurrency:
   group: release-${{ github.ref }}
@@ -36,6 +36,9 @@ jobs:
   release:
     name: release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # crear el tag
+      packages: write   # publicar en GHCR
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:

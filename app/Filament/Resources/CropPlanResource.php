@@ -601,12 +601,17 @@ class CropPlanResource extends Resource
                             \Log::info('Intento de eliminación masiva de planes de cultivo:', [
                                 'user_id' => auth()->id(),
                                 'tenant_id' => auth()->user()->tenant_id,
-                                'crop_plans' => $records->map(fn($record) => [
-                                    'id' => $record->id,
-                                    'name' => $record->name,
-                                    'is_global' => is_null($record->tenant_id),
-                                    'tenant_id' => $record->tenant_id
-                                ])->toArray()
+                                'crop_plans' => $records->map(function ($record) {
+                                    /** @var CropPlan $plan */
+                                    $plan = $record;
+
+                                    return [
+                                        'id' => $plan->id,
+                                        'name' => $plan->name,
+                                        'is_global' => is_null($plan->tenant_id),
+                                        'tenant_id' => $plan->tenant_id,
+                                    ];
+                                })->toArray()
                             ]);
                         })
                         ->after(function (Collection $records) {

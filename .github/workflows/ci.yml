@@ -4,7 +4,7 @@
 # (`ci-cd-pipeline.yml` + `staging-deploy.yml`), borrados el 2026-09-27: hoy el CI es este
 # archivo y el release a GHCR vive en `release.yml`. El deploy a produccion NO corre desde aca: lo
 # dispara la operacion del mantenedor (`workflow_dispatch`).
-# Acá NO se publica nada ni se deploya: los 4 jobs son de verificación.
+# Acá NO se publica nada ni se deploya: los 5 jobs son de verificación.
 #
 # POR QUÉ HAY PASOS DE NODE: el panel registra su CSS con `Vite::asset(...)` en `TenantPanelProvider::panel()`
 # y eso corre al BOOTEAR la app. Sin `public/build/manifest.json`, no sólo fallan los tests: falla hasta
@@ -14,9 +14,13 @@
 # (Alternativa evaluada y NO aplicada acá: el guard tolerante que `main` ya tiene desde el hotfix v0.20.1
 #  —haría innecesario el build en CI—; es un cambio de código de producto y va como tarjeta aparte.)
 #
-# Las 4 actions están PINEADAS POR SHA (el pipeline viejo usa tags e incluso @master: no se copió eso).
-# Los 4 nombres de job (`phpunit`, `phpstan`, `trivy`, `fugas`) son los que van como required status
-# checks en branch protection de develop y main (necesita admin).
+# Las actions están PINEADAS POR SHA (el pipeline viejo usa tags e incluso @master: no se copió eso).
+# Los nombres de job (`phpunit`, `phpstan`, `trivy`, `fugas`, `docker`) son los que van como required
+# status checks en branch protection de develop y main (necesita admin).
+#
+# El job `docker` (build de la imagen de producción, sin push) es la validación de las
+# ACTUALIZACIONES DE COMPONENTES: `npm ci` + `composer install --no-dev` + `npm run build` + el
+# chequeo del manifest de Vite, con el lockfile real y el mismo Dockerfile que usa `release.yml`.
 #
 # EL REPO ES PÚBLICO: el job `fugas` (guard-fugas.sh + gitleaks) es el que impide que una credencial o
 # un dato de infraestructura entren y queden indexados para siempre. Corre en el mismo evento que los
@@ -174,3 +178,25 @@ jobs:
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           /tmp/gitleaks detect --source=. --config=.gitleaks.toml --redact --no-banner --exit-code=1
           echo "gitleaks OK: sin hallazgos (excepciones aprobadas en .gitleaks.toml)"
+
+  # Build de la imagen de producción SIN publicar. Valida el camino real (mismo Dockerfile que
+  # `release.yml`: php:8.3-fpm-alpine por digest, composer desde el lock, npm ci + Vite + manifest).
+  # Es el gate específico de las actualizaciones de componentes: si un bump de lock rompe el build
+  # de prod, se ve acá y no en el deploy.
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
+
+      - name: Build de la imagen de producción (sin push)
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          push: false
+          tags: opencogollos:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

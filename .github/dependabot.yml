@@ -40,3 +40,19 @@ updates:
     groups:
       actions-minor-y-patch:
         update-types: [minor, patch]
+
+  # Imágenes base pineadas por digest en docker/*/Dockerfile: Dependabot propone el digest/tag nuevo
+  # y el job `docker` del CI valida que la imagen siga construyendo.
+  - package-ecosystem: docker
+    directory: /docker/php
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
+    directory: /docker/db
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3

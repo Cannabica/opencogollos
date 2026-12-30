@@ -58,11 +58,13 @@ class PlantList extends BaseWidget
                             return [
                                 'stateIcon' => $stateIcons[$record->state] ?? 'heroicon-o-question-mark-circle',
                                 'stateBadgeClass' => $stateBadgeClass,
-                                'daysInState' => now()->diffInDays($record->actions()
+                                // Carbon 3 devuelve float y con signo (antes int absoluto): se vuelve al
+                                // comportamiento viejo con absolute: true y truncando a días.
+                                'daysInState' => (int) now()->diffInDays($record->actions()
                                     ->where('action_type_id', 7)
                                     ->orderByDesc('action_date')
-                                    ->first()->action_date ?? $record->germination_date),
-                                'totalDays' => now()->diffInDays($record->germination_date),
+                                    ->first()->action_date ?? $record->germination_date, absolute: true),
+                                'totalDays' => (int) now()->diffInDays($record->germination_date, absolute: true),
                                 'actionsCount' => $record->actions()->count(),
                                 'pruningsCount' => $record->actions()->where('action_type_id', 2)->count(),
                             ];
